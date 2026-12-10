@@ -12,18 +12,29 @@ var teleport_sfx: AudioStreamPlayer
 # Temas de la zona 1 (Distrito Asphodel): cada vez que se entra a la zona suena uno al azar.
 var _zone1_tracks: Array[AudioStream] = []
 
+# Temas de la zona 2 (Cripta): cada vez que se entra a la zona suena uno al azar (Cripta_A o Hollow Bells).
+var _zone2_tracks: Array[AudioStream] = []
+
 # Ajuste fino de volumen por tema (dB). Los temas nuevos estan masterizados a -14 LUFS y
 # Ost-Batalla.ogg anda en -14.9, asi que los bajamos un poco para que suenen parejos.
 var _music_trim_db := {
 	"res://Audio/Music/Asphodel_B.ogg": -0.9,
 	"res://Audio/Music/Ost-Batalla_master.ogg": -0.9,
 	"res://Audio/Music/Cripta_A.ogg": -0.9,
+	"res://Audio/Music/Cripta_B_HollowBells.mp3": -0.9,
 	"res://Audio/Music/Nucleo_A.mp3": -0.9,
+	"res://Audio/Music/Nucleo_B.mp3": -0.9,
 }
 
 # Zona 3 (El Nucleo): Nucleo_A.mp3 (320 kbps, para que no pierda calidad). El loop vuelve al compas 9:
 # 20.0 s + 1105 muestras de retardo del codificador MP3 (44100 Hz), que Godot no descuenta.
 const NUCLEO_LOOP_OFFSET := 20.0 + 1105.0 / 44100.0
+
+# Nucleo_B.mp3 (80 BPM): el loop vuelve al compas 9 = 32 tiempos = 24.0 s, con el mismo ajuste del codificador.
+const NUCLEO_B_LOOP_OFFSET := 24.0 + 1105.0 / 44100.0
+
+# Temas de la zona 3 (El Nucleo): cada vez que se entra a la zona suena uno al azar (Nucleo_A o Nucleo_B).
+var _zone3_tracks: Array[AudioStream] = []
 
 func _ready():
 	layer = 120 # Aseguramos que se superponga por encima de cualquier otro CanvasLayer u objeto HUD.
@@ -57,15 +68,22 @@ func _ready():
 
 	# Zona 2 (Level2_Room*): tema de la Cripta. Reemplaza al placeholder de BossFight2.
 	level2_music = AudioStreamPlayer.new()
-	level2_music.stream = preload("res://Audio/Music/Cripta_A.ogg")
+	_zone2_tracks = [
+		preload("res://Audio/Music/Cripta_A.ogg"),
+		preload("res://Audio/Music/Cripta_B_HollowBells.mp3"), # 320 kbps; termina en fade-out y vuelve al compas 1
+	]
+	level2_music.stream = _zone2_tracks[0]
 	level2_music.volume_db = -5.0 + _get_music_trim(level2_music)
 	level2_music.bus = "Music"
 	add_child(level2_music)
 
 	# Zona 3 (Level3_Room*): tema de El Nucleo. Si el archivo no esta, la zona queda en silencio.
 	level3_music = AudioStreamPlayer.new()
-	if ResourceLoader.exists("res://Audio/Music/Nucleo_A.mp3"):
-		level3_music.stream = load("res://Audio/Music/Nucleo_A.mp3")
+	for path in ["res://Audio/Music/Nucleo_A.mp3", "res://Audio/Music/Nucleo_B.mp3"]:
+		if ResourceLoader.exists(path):
+			_zone3_tracks.append(load(path))
+	if not _zone3_tracks.is_empty():
+		level3_music.stream = _zone3_tracks[0]
 	level3_music.volume_db = -5.0 + _get_music_trim(level3_music)
 	level3_music.bus = "Music"
 	add_child(level3_music)
@@ -234,9 +252,14 @@ func _tween_eq_band(val: float, band: int) -> void:
 func _setup_loops() -> void:
 	_set_stream_loop(mainmenu_music)
 	_set_stream_loop(level2_music)
-	_set_stream_loop(level3_music)
-	if level3_music and level3_music.stream is AudioStreamMP3:
-		(level3_music.stream as AudioStreamMP3).loop_offset = NUCLEO_LOOP_OFFSET
+	for track in _zone2_tracks:
+		if track:
+			track.loop = true
+	for track in _zone3_tracks:
+		if track:
+			track.loop = true
+			if track is AudioStreamMP3:
+				(track as AudioStreamMP3).loop_offset = NUCLEO_B_LOOP_OFFSET if track.resource_path.ends_with("Nucleo_B.mp3") else NUCLEO_LOOP_OFFSET
 	_set_stream_loop(lab_music)
 	for track in _zone1_tracks:
 		if track:
@@ -256,6 +279,22 @@ func _pick_zone1_track() -> void:
 	combat_music.stream = _zone1_tracks.pick_random()
 	var base_vol = -5.0 if _is_in_combat_mode else -9.0
 	combat_music.volume_db = base_vol + _get_music_trim(combat_music)
+
+# Elige al azar uno de los temas de la zona 2 y le aplica el volumen del modo actual.
+func _pick_zone2_track() -> void:
+	if _zone2_tracks.is_empty():
+		return
+	level2_music.stream = _zone2_tracks.pick_random()
+	var base_vol = -5.0 if _is_in_combat_mode else -9.0
+	level2_music.volume_db = base_vol + _get_music_trim(level2_music)
+
+# Elige al azar uno de los temas de la zona 3 y le aplica el volumen del modo actual.
+func _pick_zone3_track() -> void:
+	if _zone3_tracks.is_empty():
+		return
+	level3_music.stream = _zone3_tracks.pick_random()
+	var base_vol = -5.0 if _is_in_combat_mode else -9.0
+	level3_music.volume_db = base_vol + _get_music_trim(level3_music)
 
 func play_teleport_sound() -> void:
 	if teleport_sfx:
@@ -288,6 +327,7 @@ func play_level2_music() -> void:
 	if combat_music.playing:
 		combat_music.stop()
 	if not level2_music.playing:
+		_pick_zone2_track()
 		level2_music.play()
 
 func stop_level2_music() -> void:
@@ -304,6 +344,7 @@ func play_level3_music() -> void:
 	if level2_music.playing:
 		level2_music.stop()
 	if not level3_music.playing:
+		_pick_zone3_track()
 		level3_music.play()
 
 func stop_level3_music() -> void:
