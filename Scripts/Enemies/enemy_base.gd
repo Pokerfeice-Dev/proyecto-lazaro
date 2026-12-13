@@ -825,11 +825,11 @@ func _attempt_drops() -> void:
 		for k in range(10):
 			var offset = Vector2(randf_range(-25, 25), randf_range(-25, 25))
 			_spawn_flesh_at(global_position + offset)
-		_spawn_item_at(global_position)
+		_spawn_items(_roll_boss_items(), global_position)
 		return
 
 	var spawns_flesh = _should_drop_flesh()
-	var spawns_item = _should_drop_item()
+	var items := _roll_items()
 	
 	if is_elite:
 		var extra_scrap = randi_range(15, 30)
@@ -839,22 +839,19 @@ func _attempt_drops() -> void:
 			for k in range(3):
 				var offset = Vector2(randf_range(-15, 15), randf_range(-15, 15))
 				_spawn_flesh_at(global_position + offset)
-		if spawns_item:
-			_spawn_item_at(global_position)
+		_spawn_items(items, global_position)
 		return
 
-	if spawns_flesh and spawns_item:
+	if spawns_flesh and not items.is_empty():
 		_spawn_flesh_at(global_position + Vector2(-20, 0))
-		_spawn_item_at(global_position + Vector2(20, 0))
+		_spawn_items(items, global_position + Vector2(20, 0))
 		return
 
 	if spawns_flesh:
 		_spawn_flesh_at(global_position)
 		return
 
-	if spawns_item:
-		_spawn_item_at(global_position)
-		return
+	_spawn_items(items, global_position)
 
 func _should_drop_flesh() -> bool:
 	if not flesh_scene: return false
@@ -873,29 +870,45 @@ func lead_direction(from: Vector2, bullet_speed: float, strength: float = 0.85) 
 	var lead: Vector2 = (vel * flight_time * strength).limit_length(110.0)
 	return (to_target + lead).normalized()
 
-# Piezas que puede soltar este enemigo: las suyas (EnemyDrops) o, si no tiene lista, el pozo general.
-func _drop_pool() -> Array[ItemData]:
-	var own := EnemyDrops.pool_for(scene_file_path)
-	return own if not own.is_empty() else all_items
-
-func _should_drop_item() -> bool:
+# Piezas que suelta este enemigo al morir. Si tiene tabla en EnemyDrops, cada pieza se tira por
+# separado según su zona y sala (puede salir más de una); si no, una del pozo general con item_drop_chance.
+# item_drop_chance en 0 apaga los drops (invocados), y en las escenas con tabla ya no marca la probabilidad.
+func _roll_items() -> Array[ItemData]:
+	var result: Array[ItemData] = []
 	if not item_drop_scene:
 		print("ERROR: item_drop_scene no está asignado.")
-		return false
-	if _drop_pool().is_empty():
-		return false
-	var chance = 0.1 if is_elite else item_drop_chance
+		return result
+	if item_drop_chance <= 0.0:
+		return result
 	var bonus = GameData.core_upgrades.get("recuperacion_restos", 0) * 0.01
-	return randf() <= (chance + bonus)
+	if EnemyDrops.has_table(scene_file_path):
+		return EnemyDrops.roll(scene_file_path, GameData.current_level, GameData.current_run_room, is_elite, bonus)
+	var chance = 0.1 if is_elite else item_drop_chance
+	if not all_items.is_empty() and randf() <= (chance + bonus):
+		result.append(all_items.pick_random())
+	return result
+
+# Jefes: una pieza garantizada de la zona y chance de una segunda.
+func _roll_boss_items() -> Array[ItemData]:
+	if not item_drop_scene:
+		return []
+	return EnemyDrops.roll_boss(GameData.current_level)
+
+# Suelta las piezas abiertas en abanico alrededor del punto para que no se superpongan.
+func _spawn_items(items: Array[ItemData], origin: Vector2) -> void:
+	for i in range(items.size()):
+		var angle := TAU * float(i) / float(maxi(items.size(), 1)) + randf_range(-0.3, 0.3)
+		var spread := 0.0 if items.size() == 1 else 22.0
+		_spawn_item_at(origin + Vector2.from_angle(angle) * spread, items[i])
 
 func _spawn_flesh_at(pos: Vector2) -> void:
 	var flesh_inst = flesh_scene.instantiate()
 	flesh_inst.global_position = pos
 	get_tree().current_scene.call_deferred("add_child", flesh_inst)
 
-func _spawn_item_at(pos: Vector2) -> void:
+func _spawn_item_at(pos: Vector2, item: ItemData = null) -> void:
 	var item_drop = item_drop_scene.instantiate()
-	item_drop.item_data = _drop_pool().pick_random()
+	item_drop.item_data = item if item != null else all_items.pick_random()
 	item_drop.global_position = pos
 	get_tree().current_scene.call_deferred("add_child", item_drop)
 	print("Item instanciado exitosamente.")

@@ -1,7 +1,10 @@
 class_name EnemyShielder
 extends EnemyFollower
 # Escudero: no ataca. Avanza lento con un escudo al frente que bloquea el daño
-# mientras el jugador esté de ese lado. El escudo gira despacio: hay que rodearlo.
+# mientras el jugador esté de ese lado. Solo se lo puede herir por la espalda, y
+# tarda en darse vuelta: esa es su "iniciativa", hay que rodearlo.
+# No hay arco ni otro indicador: el sprite mira hacia donde apunta el escudo (no hacia
+# donde camina), así que el propio escudo dibujado en el arte avisa qué lado está cubierto.
 
 @export_category("Escudero")
 @export var shielder_speed: float = 70.0
@@ -29,18 +32,21 @@ func _on_attack_timer_timeout() -> void:
 	pass
 
 func process_movement(delta: float) -> void:
+	var was_flashing := _shield_flash > 0.0
 	_shield_flash = maxf(0.0, _shield_flash - delta)
+	if was_flashing and _shield_flash <= 0.0 and anim_sprite and not is_dying:
+		anim_sprite.modulate = _default_modulate
 	if is_instance_valid(target) and not is_dying:
 		var wanted := global_position.direction_to(target.global_position).angle()
 		var diff := wrapf(wanted - _shield_dir.angle(), -PI, PI)
 		var step := clampf(diff, -shield_turn_rate * delta, shield_turn_rate * delta)
 		_shield_dir = _shield_dir.rotated(step)
 	super.process_movement(delta)
-	queue_redraw()
 
 func take_damage(amount: int, is_crit: bool = false) -> void:
 	if _is_shielded_from_target():
 		_shield_flash = 0.15
+		if anim_sprite: anim_sprite.modulate = Color(1.7, 1.9, 2.2, 1.0) # destello al bloquear
 		return
 	super.take_damage(amount, is_crit)
 
@@ -50,12 +56,10 @@ func _is_shielded_from_target() -> bool:
 	var to_player := global_position.direction_to(target.global_position)
 	return _shield_dir.dot(to_player) >= cos(deg_to_rad(shield_arc_degrees * 0.5))
 
-func _draw() -> void:
-	if is_dying: return
-	var half_arc := deg_to_rad(shield_arc_degrees * 0.5)
-	var color := Color(1.0, 1.0, 1.0, 1.0) if _shield_flash > 0.0 else Color(0.55, 0.85, 1.0, 0.9)
-	var angle := _shield_dir.angle()
-	draw_arc(Vector2.ZERO, shield_radius, angle - half_arc, angle + half_arc, 20, color, 3.0)
+# El sprite mira hacia el escudo, no hacia donde camina.
+func update_sprite_direction() -> void:
+	if not anim_sprite or is_dying: return
+	_update_facing_from_direction(_shield_dir)
 
 # Muerte animada con el sprite propio (animación "death"); sin ella, desintegración normal.
 func _spawn_pixel_death() -> void:
