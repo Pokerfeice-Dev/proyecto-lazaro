@@ -46,11 +46,11 @@ func verify() -> void:
 	check(browser.get_node("%Description").text == CodexData.DATA.items.colmena.lore, "complete item description")
 	browser._filter("not-an-existing-record")
 	check(browser.get_node("%Empty").visible, "empty search state")
-	for category in ["enemies", "weapons", "npcs", "levels", "synergies"]:
+	for category in ["enemies", "weapons", "npcs", "levels"]:
 		ui._on_codex_category_pressed(category)
 		await get_tree().process_frame
 		check(not browser._entries.is_empty(), "category loads: " + category)
 	ui._on_inventory_tab_pressed()
-	check(not ui.research_browser.visible and not ui.codex_view.visible and ui.main_three_columns.visible, "return to inventory")
+	check(not ui.synergy_hub.visible and not ui.codex_view.visible and ui.main_three_columns.visible, "return to inventory")
 	print("BROWSER_PASS")
 	get_tree().quit()

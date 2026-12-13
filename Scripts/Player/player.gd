@@ -1163,6 +1163,7 @@ func _find_closest_enemy_in_list(bodies: Array) -> Node2D:
 
 func apply_camera_shake() -> void:
 	if not FxSettings.on("sacudida_camara"): return
+	if FxSettings.shake_scale() <= 0.0: return
 	var camera = get_viewport().get_camera_2d()
 	if not camera: return
 	_reset_camera_shake(camera)
@@ -1170,6 +1171,8 @@ func apply_camera_shake() -> void:
 
 func apply_custom_camera_shake(intensity: float = 16.0, duration: float = 1.0) -> void:
 	if not FxSettings.on("sacudida_camara"): return
+	intensity *= FxSettings.shake_scale()
+	if intensity <= 0.0: return
 	var camera = get_viewport().get_camera_2d()
 	if not camera: return
 	_reset_camera_shake(camera)
@@ -1183,7 +1186,8 @@ func _reset_camera_shake(camera: Camera2D) -> void:
 
 func _start_camera_shake(camera: Camera2D) -> void:
 	shake_tween = create_tween()
-	var random_offset = Vector2(randf_range(-shake_intensity, shake_intensity), randf_range(-shake_intensity, shake_intensity))
+	var amount = shake_intensity * FxSettings.shake_scale()
+	var random_offset = Vector2(randf_range(-amount, amount), randf_range(-amount, amount))
 	shake_tween.tween_property(camera, "offset", random_offset, shake_duration / 2.0).set_trans(Tween.TRANS_SINE)
 	shake_tween.tween_property(camera, "offset", Vector2.ZERO, shake_duration / 2.0).set_trans(Tween.TRANS_SINE)
 

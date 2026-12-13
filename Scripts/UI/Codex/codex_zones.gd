@@ -11,11 +11,12 @@ const ICON_DANGER := preload("res://Art/Ui/svg/icon_warning.svg")
 const ICON_THREAT := preload("res://Art/Ui/svg/icon_damage.svg")
 const BANNER_HEIGHT := 168
 const DANGER_STEPS := 5
+const THREATS_PER_ROW := 7
 ## zona -> {peligro (1-5), amenazas comunes, jefe}
 const ZONE_INFO := {
 	"distrito_1": {"danger": 2, "threats": ["follower", "shooter", "turret", "tank", "charger", "spawner"], "boss": "boss"},
-	"distrito_2": {"danger": 4, "threats": ["crypt_ghoul", "crypt_gargoyle", "crypt_centipede", "crypt_death_squad", "crypt_laser_eye", "crypt_dead_beekeeper", "crypt_flesh_bee", "crypt_bell_keeper"], "boss": "boss2"},
-	"distrito_3": {"danger": 5, "threats": [], "boss": "boss3"},
+	"distrito_2": {"danger": 4, "threats": ["crypt_ghoul", "crypt_gargoyle", "crypt_centipede", "crypt_death_squad", "crypt_laser_eye", "crypt_dead_beekeeper", "crypt_flesh_bee", "crypt_bell_keeper", "kamikaze", "kiter", "shielder"], "boss": "boss2"},
+	"distrito_3": {"danger": 5, "threats": ["kamikaze", "kiter", "shielder", "wandering_arm", "hollow_torso", "lazarus_echo"], "boss": "boss3"},
 }
 
 func _ready() -> void:
@@ -40,6 +41,7 @@ func _banner(id: String, number: int) -> Control:
 	row.add_child(_info(id, unlocked))
 	row.add_child(_threats(id, unlocked))
 	CodexKit.hover_pop(card)
+	CodexKit.watch_new(card, CATEGORY, id)
 	return card
 
 func _number(number: int, unlocked: bool) -> Control:
@@ -128,17 +130,31 @@ func _threats(id: String, zone_unlocked: bool) -> Control:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_theme_constant_override("separation", 8)
-	var row = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	for enemy in info.get("threats", []):
+	# hasta 7 caras por fila (con más amenazas, como en la Cripta, pasan a una segunda fila);
+	# el jefe va al final de la última fila
+	var threats: Array = info.get("threats", [])
+	var row: HBoxContainer = null
+	var in_row := 0
+	for enemy in threats:
+		if row == null or in_row >= THREATS_PER_ROW:
+			row = _threat_row(box)
+			in_row = 0
 		row.add_child(_face(enemy, zone_unlocked, false))
+		in_row += 1
 	if info.get("boss", "") != "":
+		if row == null or in_row >= THREATS_PER_ROW:
+			row = _threat_row(box)
 		var gap = Control.new()
 		gap.custom_minimum_size = Vector2(8, 0)
 		row.add_child(gap)
 		row.add_child(_face(info.boss, zone_unlocked, true))
-	box.add_child(row)
 	return box
+
+func _threat_row(box: VBoxContainer) -> HBoxContainer:
+	var row = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	box.add_child(row)
+	return row
 
 func _face(enemy_id: String, zone_unlocked: bool, is_boss: bool) -> Control:
 	var known = zone_unlocked and CodexKit.is_unlocked("enemies", enemy_id)

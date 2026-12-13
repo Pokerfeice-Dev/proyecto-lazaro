@@ -209,6 +209,9 @@ func reset_boss_state() -> void:
 var inventory_items: Array[ItemData] = []
 signal inventory_guidance_changed
 var run_items_received := 0
+# Usos de las máquinas de Ygor en la partida actual (vida, azar, azar_premios). No se guarda en disco:
+# el precio que sube dura toda la partida y vuelve a empezar en la siguiente.
+var ygor_machine_uses: Dictionary = {}
 var run_inventory_opened := false
 
 func reset_inventory_guidance() -> void:
@@ -237,6 +240,19 @@ var codex_unlocks: Dictionary = {
 	"levels": []
 }
 
+# Entradas del códice descubiertas jugando que todavía no se vieron (marca NUEVO). Se guarda con la partida.
+var codex_new: Dictionary = {
+	"enemies": [],
+	"weapons": [],
+	"items": [],
+	"npcs": [],
+	"levels": []
+}
+signal codex_new_changed
+# Solo durante la sesión: categoría de lo último descubierto (el códice abre ahí) y la última que se miró.
+var codex_new_category: String = ""
+var codex_last_category: String = ""
+
 # show_toast=false para los desbloqueos iniciales (no tiene sentido un popup al arrancar el juego)
 func unlock_codex_entry(category: String, entry_id: String, show_toast: bool = true) -> void:
 	if not codex_unlocks.has(category): return
@@ -244,11 +260,36 @@ func unlock_codex_entry(category: String, entry_id: String, show_toast: bool = t
 		codex_unlocks[category].append(entry_id)
 		print("Codex unlocked: ", category, " -> ", entry_id)
 		if show_toast:
+			_mark_codex_new(category, entry_id)
 			_queue_codex_toast(category, entry_id)
 
 func is_codex_unlocked(category: String, entry_id: String) -> bool:
 	if not codex_unlocks.has(category): return false
 	return codex_unlocks[category].has(entry_id)
+
+func _mark_codex_new(category: String, entry_id: String) -> void:
+	if not codex_new.has(category): return
+	if not codex_new[category].has(entry_id):
+		codex_new[category].append(entry_id)
+	codex_new_category = category
+	codex_new_changed.emit()
+
+func is_codex_new(category: String, entry_id: String) -> bool:
+	return codex_new.has(category) and codex_new[category].has(entry_id)
+
+func codex_new_count(category: String) -> int:
+	return codex_new[category].size() if codex_new.has(category) else 0
+
+func codex_new_total() -> int:
+	var total := 0
+	for cat in codex_new:
+		total += codex_new[cat].size()
+	return total
+
+func mark_codex_seen(category: String, entry_id: String) -> void:
+	if not is_codex_new(category, entry_id): return
+	codex_new[category].erase(entry_id)
+	codex_new_changed.emit()
 
 # ── Codex Toast (aviso de descubrimiento estilo logro) ───────────────────────
 # cola para que dos desbloqueos casi simultáneos no se pisen entre sí
@@ -301,6 +342,7 @@ var run_enemies_killed: int = 0:
 	set(val):
 		run_enemies_killed = val
 var run_scrap_collected: int = 0
+var run_synergies: Array[String] = [] # sinergias activadas en esta run (para el resumen final)
 var last_killer: String = "Infección Lázaro"
 var rooms_pool: Array[String] = []
 var rooms_pool_level2: Array[String] = []
@@ -335,6 +377,7 @@ func _add_room_if_valid(file_name: String, path: String, prefix: String, result:
 
 func start_new_run() -> String:
 	reset_inventory_guidance()
+	ygor_machine_uses.clear()
 	RunLog.begin()
 	reset_protocol_run()
 	# El build de Buenos Aires Game Dev conserva el flujo normal de inicio;
@@ -349,6 +392,7 @@ func start_new_run() -> String:
 	rooms_before_boss = randi_range(7, 10)
 	run_enemies_killed = 0
 	run_scrap_collected = 0
+	run_synergies.clear()
 	run_start_time_msec = Time.get_ticks_msec()
 	last_killer = "Infección Lázaro"
 	last_room_path = ""
@@ -372,6 +416,7 @@ func start_event_demo() -> String:
 	rooms_before_boss = EVENT_DEMO_ROOMS_BEFORE_BOSS
 	run_enemies_killed = 0
 	run_scrap_collected = 0
+	run_synergies.clear()
 	run_start_time_msec = Time.get_ticks_msec()
 	last_killer = "Infección Lázaro"
 	last_room_path = ""
@@ -687,7 +732,7 @@ func is_synergy_discovered(syn_id: String) -> bool:
 const SANDBOX_KEYS: Array[String] = [
 	"scrap", "flesh", "core_upgrades", "unlocked_synergies", "activated_synergies", "synergy_item_hints",
 	"unlocked_protocols", "active_protocol", "chosen_primary_weapon", "chosen_melee_weapon",
-	"codex_unlocks", "inventory_items", "equipment_slots",
+	"codex_unlocks", "codex_new", "inventory_items", "equipment_slots",
 	"run_items_received", "run_inventory_opened",
 	"weapon_damage", "weapon_fire_rate", "weapon_bullet_count", "weapon_bullet_speed",
 	"weapon_spread", "weapon_damage_multiplier", "weapon_crit_chance", "weapon_crit_damage",
@@ -869,6 +914,7 @@ func save_game(slot: int = -1) -> void:
 		"chosen_melee_weapon": chosen_melee_weapon,
 		"weapons_unlocked": codex_unlocks["weapons"],
 		"codex_unlocks": codex_unlocks,
+		"codex_new": codex_new,
 		"max_reached_level": max_reached_level,
 		"max_reached_room": max_reached_room,
 		"total_deployments": total_deployments,
@@ -972,6 +1018,14 @@ func load_game(slot: int) -> bool:
 		for entry_id in raw_list:
 			codex_unlocks[cat].append(str(entry_id))
 	
+	# entradas nuevas sin ver (los guardados viejos no las tienen: nada aparece como NUEVO)
+	var raw_new: Dictionary = json.get("codex_new", {})
+	for cat in codex_new.keys():
+		codex_new[cat].clear()
+		for entry_id in raw_new.get(cat, []):
+			codex_new[cat].append(str(entry_id))
+	codex_new_category = ""
+	
 	# compatibilidad con guardados viejos que solo tenían el códice de armas
 	if not raw_codex.has("weapons"):
 		var raw_weapons = json.get("weapons_unlocked", ["pistol", "daga"])
@@ -1050,6 +1104,7 @@ func _apply_event_unlocks() -> void:
 
 func reset_data() -> void:
 	reset_inventory_guidance()
+	ygor_machine_uses.clear()
 	reset_protocol_run()
 	scrap = 0
 	flesh = 0
@@ -1099,6 +1154,9 @@ func reset_data() -> void:
 	chosen_primary_weapon = "pistol"
 	chosen_melee_weapon = "daga"
 	codex_unlocks["weapons"] = ["pistol", "daga"]
+	for cat in codex_new.keys():
+		codex_new[cat].clear()
+	codex_new_category = ""
 	_apply_event_unlocks()
 	
 	scrap_changed.emit(scrap)

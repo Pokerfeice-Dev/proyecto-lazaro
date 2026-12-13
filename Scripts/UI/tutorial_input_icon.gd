@@ -48,7 +48,7 @@ static func _base_size(p_key: String) -> Vector2:
 			return Vector2(52.0 * PadGlyph.aspect(pad), 52)
 	if p_key.begins_with("MOUSE"):
 		return Vector2(44, 58)
-	return Vector2(maxf(48.0, 16.0 + p_key.length() * 16.0), 48)
+	return Vector2(maxf(48.0, 16.0 + KeyBindings.display_label(p_key).length() * 16.0), 48)
 
 func _process(delta: float) -> void:
 	if not animate:
@@ -85,8 +85,10 @@ func _draw_key() -> void:
 	draw_style_box(box, face)
 	var font = get_theme_default_font()
 	var font_size = int(clampf(size.y * 0.42, 12, 26))
-	var text_size = font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-	draw_string(font, face.get_center() + Vector2(-text_size.x / 2.0, text_size.y * 0.32), key, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, UIStyle.COLOR_TEXT)
+	# muestra la tecla que el jugador eligio en Opciones > Controles (o la de siempre)
+	var shown = KeyBindings.display_label(key)
+	var text_size = font.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	draw_string(font, face.get_center() + Vector2(-text_size.x / 2.0, text_size.y * 0.32), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, UIStyle.COLOR_TEXT)
 
 func _draw_mouse(left: bool) -> void:
 	var w = size.x

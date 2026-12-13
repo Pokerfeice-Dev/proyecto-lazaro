@@ -7,7 +7,17 @@ var combat_music: AudioStreamPlayer
 var level2_music: AudioStreamPlayer
 var level3_music: AudioStreamPlayer
 var lab_music: AudioStreamPlayer
+var gallery_music: AudioStreamPlayer # reproductor de la galeria de OMNIA (ver play_gallery_track)
 var teleport_sfx: AudioStreamPlayer
+
+# Cada tanto se revisa que temas estan sonando para desbloquearlos en la galeria de OMNIA
+# y para avisar al cartel "Ahora suena" (NowPlayingPopup) cuando cambia el tema.
+const GALLERY_POLL_SECONDS := 1.0
+var _gallery_track_id := ""
+var _announced_id := "" # tema del juego que suena ahora ("" = ninguno)
+signal gallery_track_finished
+signal track_started(id: String)
+signal track_stopped
 
 # Temas de la zona 1 (Distrito Asphodel): cada vez que se entra a la zona suena uno al azar.
 var _zone1_tracks: Array[AudioStream] = []
@@ -99,6 +109,21 @@ func _ready():
 	# La musica sigue sonando aunque el juego este en pausa (inventario, opciones, popups).
 	for music in [mainmenu_music, combat_music, level2_music, level3_music, lab_music]:
 		music.process_mode = Node.PROCESS_MODE_ALWAYS
+
+	# Galeria de OMNIA: suena por el mismo bus de musica, pero sin loop propio ni filtros de combate.
+	gallery_music = AudioStreamPlayer.new()
+	gallery_music.bus = "Music"
+	gallery_music.process_mode = Node.PROCESS_MODE_ALWAYS
+	gallery_music.finished.connect(_on_gallery_music_finished)
+	add_child(gallery_music)
+
+	var poll = Timer.new()
+	poll.wait_time = GALLERY_POLL_SECONDS
+	poll.autostart = true
+	poll.process_mode = Node.PROCESS_MODE_ALWAYS
+	poll.timeout.connect(_poll_gallery_music)
+	add_child(poll)
+	add_child(NowPlayingPopup.new())
 
 	teleport_sfx = AudioStreamPlayer.new()
 	teleport_sfx.stream = preload("res://Audio/Sfx/Teleport/Teleport.wav")
@@ -295,6 +320,85 @@ func _pick_zone3_track() -> void:
 	level3_music.stream = _zone3_tracks.pick_random()
 	var base_vol = -5.0 if _is_in_combat_mode else -9.0
 	level3_music.volume_db = base_vol + _get_music_trim(level3_music)
+
+# --- Galeria de OMNIA ---
+
+func _game_music_players() -> Array:
+	return [mainmenu_music, combat_music, level2_music, level3_music, lab_music]
+
+# Desbloquea en la galeria todo tema que este sonando: los de este nodo y los de la
+# escena actual (jefes, tienda de Ygor, cambios de fase), sin tocar cada sala.
+func _poll_gallery_music() -> void:
+	var game_id := ""
+	for player in _game_music_players():
+		if player and player.playing and player.stream:
+			GalleryData.hear(player.stream)
+			if game_id == "":
+				game_id = GalleryData.track_for_path(player.stream.resource_path)
+	var scene_id := ""
+	var scene = get_tree().current_scene
+	if scene != null:
+		for node in scene.find_children("*", "AudioStreamPlayer", true, false):
+			var scene_player = node as AudioStreamPlayer
+			if scene_player.playing and scene_player.stream:
+				GalleryData.hear(scene_player.stream)
+				if scene_id == "":
+					scene_id = GalleryData.track_for_path(scene_player.stream.resource_path)
+	# la música de jefe (está en la sala) gana sobre la de la zona
+	_announce_track(scene_id if scene_id != "" else game_id)
+
+# Avisa cuando empieza otro tema del juego (o se corta la música).
+func _announce_track(id: String) -> void:
+	if _gallery_track_id != "":
+		return # está sonando desde la galería: la propia ventana lo muestra
+	if id == _announced_id:
+		return
+	_announced_id = id
+	if id == "":
+		track_stopped.emit()
+	else:
+		track_started.emit(id)
+
+# Id del tema del juego que está sonando ("" = ninguno).
+func get_current_track_id() -> String:
+	return _announced_id
+
+func get_gallery_track_id() -> String:
+	return _gallery_track_id
+
+# Reproduce una pista de la galeria: la musica del juego queda en pausa (no se reinicia)
+# y se abre el filtro de los menus para que se escuche limpia.
+func play_gallery_track(id: String) -> bool:
+	var stream = GalleryData.track_stream(id)
+	if stream == null or not GalleryData.is_track_unlocked(id):
+		return false
+	_gallery_track_id = id
+	for player in _game_music_players():
+		if player:
+			player.stream_paused = true
+	gallery_music.stream = stream
+	gallery_music.volume_db = -5.0 + _music_trim_db.get(stream.resource_path, 0.0)
+	gallery_music.play()
+	set_menu_muffle(false)
+	return true
+
+# restore_muffle=false al cerrar la ventana (ahi el filtro lo maneja el propio cierre).
+func stop_gallery_track(restore_muffle: bool = true) -> void:
+	if _gallery_track_id == "":
+		return
+	_gallery_track_id = ""
+	gallery_music.stop()
+	for player in _game_music_players():
+		if player:
+			player.stream_paused = false
+	if restore_muffle:
+		set_menu_muffle(true)
+
+func _on_gallery_music_finished() -> void:
+	if _gallery_track_id == "":
+		return
+	stop_gallery_track()
+	gallery_track_finished.emit()
 
 func play_teleport_sound() -> void:
 	if teleport_sfx:

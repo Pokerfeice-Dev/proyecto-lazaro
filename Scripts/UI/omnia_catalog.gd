@@ -9,13 +9,14 @@ class_name OmniaCatalog
 
 const RESEARCH = preload("res://Art/Ui/synergy_research_settings.tres")
 
-const CATEGORIES := ["ESTRUCTURA", "RECURSOS", "ARSENAL", "SINERGIAS", "PROTOCOLOS"]
+const CATEGORIES := ["ESTRUCTURA", "RECURSOS", "ARSENAL", "SINERGIAS", "PROTOCOLOS", "GALERÍA"]
 const CATEGORY_INFO := {
 	"ESTRUCTURA": "Mejoras permanentes del cuerpo de Lázaro.",
 	"RECURSOS": "Mejoras para conseguir más chatarra, carne y objetos.",
 	"ARSENAL": "Armas nuevas para elegir al empezar cada run.",
 	"SINERGIAS": "Combinaciones de arma y piezas que transforman tu equipo.",
 	"PROTOCOLOS": "Desbloqueo permanente. Solo un protocolo equipado a la vez.",
+	"GALERÍA": "Las pistas del OST se desbloquean al escucharlas durante una partida; los bocetos, al avanzar.",
 }
 
 const UPGRADE_COST_STEP := 50
@@ -92,12 +93,17 @@ static func entries(category: String) -> Array:
 		"ARSENAL": return _weapon_entries()
 		"SINERGIAS": return _synergy_entries()
 		"PROTOCOLOS": return _protocol_entries()
+		"GALERÍA": return [] # la galería no usa lista: la dibuja GalleryJukebox
 	return []
 
 static func progress(category: String) -> Vector2i:
+	if category == "GALERÍA":
+		return GalleryData.progress()
 	var done = 0
 	var total = 0
 	for e in entries(category):
+		if e.kind == "header":
+			continue
 		if e.kind == "upgrade":
 			done += e.level
 			total += e.max
@@ -276,6 +282,11 @@ static func _use_protocol(entry: Dictionary) -> bool:
 
 ## ¿El botón de la entrada se puede apretar?
 static func can_act(entry: Dictionary) -> bool:
+	# galería: las pistas desbloqueadas se reproducen; los bocetos solo se miran
+	if entry.kind == "track":
+		return entry.state != "bloqueado"
+	if entry.kind in ["sketch", "header"]:
+		return false
 	if entry.kind == "protocol":
 		var definition = protocol_definition(str(entry.get("id", "")))
 		return not definition.is_empty() and (GameData.unlocked_protocols.has(definition.id) or GameData.scrap >= definition.cost)

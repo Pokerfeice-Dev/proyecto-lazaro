@@ -8,6 +8,7 @@ var _spent := false
 
 func _ready() -> void:
 	rotation = direction.angle()
+	ProjectileContrast.attach(self)
 	$Lifetime.timeout.connect(queue_free)
 	body_entered.connect(_hit)
 

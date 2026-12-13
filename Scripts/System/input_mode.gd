@@ -266,6 +266,8 @@ func _bind_gamepad() -> void:
 	_ensure_action("ui_page_next")
 	_axis("ui_page_prev", JOY_AXIS_TRIGGER_LEFT, 1.0)
 	_axis("ui_page_next", JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	# teclas que el jugador cambió en Opciones > Controles
+	KeyBindings.apply_saved()
 
 func _ensure_action(action: String) -> void:
 	if not InputMap.has_action(action):

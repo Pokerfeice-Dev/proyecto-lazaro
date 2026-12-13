@@ -143,7 +143,7 @@ func _play() -> void:
 	_numeral.scale = Vector2(2.6, 2.6)
 	var t = create_tween()
 	# destello y tajo
-	t.tween_property(_flash, "color:a", 0.38, 0.06)
+	t.tween_property(_flash, "color:a", 0.38 * FxSettings.flash_scale(), 0.06)
 	t.parallel().tween_property(_band, "scale:x", 1.0, 0.26).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	t.tween_property(_flash, "color:a", 0.0, 0.35)
 	# el número cae y pega

@@ -34,6 +34,7 @@ const SOURCES := {
 	"enemies/boss3": ["res://Art/Enemies/Prometeo/prometeo_frames.tres", "idle_down"],
 	"npcs/ygor": ["res://Scenes/Ygor/ygor.tscn", "idle"],
 	"npcs/victoria": ["res://Scenes/Npc/npc_chatarra.tscn", "idle"],
+	"npcs/lazaro": ["res://Scenes/Player/Player.tscn", "idle_down"],
 }
 const FLOAT_HEIGHT := 3.0
 

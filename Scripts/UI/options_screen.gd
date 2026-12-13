@@ -18,6 +18,7 @@ const TABS := [
 	{"id": "audio", "titulo": "Audio"},
 	{"id": "fx", "titulo": "Efectos"},
 	{"id": "juego", "titulo": "Juego"},
+	{"id": "controles", "titulo": "Controles"},
 	{"id": "accesibilidad", "titulo": "Accesibilidad"},
 ]
 
@@ -25,6 +26,8 @@ const ROWS := {
 	"accesibilidad": [
 		{"tipo": "slider", "clave": "brillo", "texto": "Brillo", "min": 70, "max": 150, "desc": "Aclara u oscurece la imagen del juego. 100% conserva el aspecto original."},
 		{"tipo": "slider", "clave": "escala_hud", "texto": "Tamaño del HUD", "min": 75, "max": 150, "desc": "Ajusta vida, recursos, protocolo y armas. No cambia el inventario ni los menús. 100% es el tamaño original."},
+		{"tipo": "toggle", "clave": "reducir_destellos", "texto": "Reducir destellos", "desc": "Baja los destellos de pantalla completa (menú, avisos de fase de jefe) y deja fijas las luces parpadeantes. Pensado para quien es sensible a las luces fuertes."},
+		{"tipo": "toggle", "clave": "proyectiles_contraste", "texto": "Contraste de proyectiles enemigos", "desc": "Dibuja un aro claro con borde oscuro alrededor de las balas enemigas para distinguirlas mejor del fondo."},
 		{"tipo": "toggle", "clave": "vida_numerica", "texto": "Mostrar vida numérica", "desc": "Muestra la vida actual y máxima junto a la barra, sin depender solo de su color o longitud. En Efectos puedes desactivar sacudidas y luces parpadeantes."},
 	],
 	"video": [
@@ -39,6 +42,7 @@ const ROWS := {
 		{"tipo": "slider", "clave": "music", "texto": "Música", "desc": "Volumen de la música."},
 		{"tipo": "slider", "clave": "sfx", "texto": "Efectos de sonido", "desc": "Disparos, golpes, enemigos, interfaz y el resto de los efectos."},
 		{"tipo": "toggle", "clave": "silenciar_sin_foco", "texto": "Silenciar al cambiar de ventana", "desc": "Silencia el juego cuando pasas a otra ventana (Alt+Tab)."},
+		{"tipo": "opciones", "clave": "cartel_cancion", "texto": "Cartel de canción", "items": ["Desactivado", "Aparece y se va", "Fijo mientras suena"], "valores": [0, 1, 2], "desc": "Muestra el nombre del tema que está sonando, abajo a la izquierda. «Aparece y se va» lo muestra unos segundos cuando cambia la música; «Fijo» lo deja a la vista mientras suena."},
 	],
 	"fx": [
 		{"tipo": "toggle", "clave": "polvo_ambiente", "texto": "Polvo ambiente", "desc": "Partículas de polvo flotando en las salas. Desactivarlo mejora el rendimiento. Al reactivarlo vuelve desde la próxima sala."},
@@ -48,6 +52,7 @@ const ROWS := {
 		{"tipo": "toggle", "clave": "sombras_proyectadas", "texto": "Sombras proyectadas", "desc": "Cerca de una lámpara, los personajes proyectan una sombra hacia el lado contrario a la luz. Con calidad Baja no se ven (las lámparas están apagadas)."},
 		{"tipo": "toggle", "clave": "volumen_personajes", "texto": "Volumen en personajes", "desc": "Borde de luz, sombra en los pies y reacción a las lámparas en el jugador, los enemigos y los NPC. Cuesta muy poco; apagarlo deja los sprites planos como antes."},
 		{"tipo": "toggle", "clave": "polvo_pasos", "texto": "Polvo y huellas al caminar", "desc": "Partículas y huellas que deja el jugador al moverse."},
+		{"tipo": "slider", "clave": "intensidad_sacudida", "texto": "Intensidad de la sacudida", "min": 0, "max": 100, "desc": "Qué tan fuerte tiembla la cámara (golpes, explosiones, jefes). 0% la apaga sin tocar el interruptor."},
 		{"tipo": "toggle", "clave": "sacudida_camara", "texto": "Sacudida de cámara", "desc": "Temblor de la cámara al recibir golpes y en explosiones."},
 		{"tipo": "toggle", "clave": "animacion_salas", "texto": "Animación de entrada a las salas", "desc": "Los objetos y el piso aparecen con rebote al entrar a una sala. Apagado, la sala aparece ya armada."},
 		{"tipo": "toggle", "clave": "particulas_menu", "texto": "Lluvia y nieve del menú", "desc": "Partículas del menú principal."},
@@ -71,6 +76,8 @@ var _desc_label: Label
 var _current_tab: String = ""
 var _closing: bool = false
 var _gs: Node
+var _key_buttons: Dictionary = {} # accion -> boton de la pestana Controles
+var _capturing: String = "" # accion que espera una tecla nueva
 
 func _ready() -> void:
 	layer = 105
@@ -180,8 +187,8 @@ func _make_tab_bar() -> HBoxContainer:
 		b.text = tab.titulo
 		b.toggle_mode = true
 		b.button_group = group
-		b.custom_minimum_size = Vector2(180, 60)
-		b.add_theme_font_size_override("font_size", 26)
+		b.custom_minimum_size = Vector2(150, 60)
+		b.add_theme_font_size_override("font_size", 24)
 		b.focus_mode = Control.FOCUS_NONE
 		# la pestaña activa queda resaltada con el color de acento
 		b.add_theme_color_override("font_pressed_color", COLOR_ACENTO)
@@ -201,6 +208,8 @@ func _make_separator() -> ColorRect:
 	return line
 
 func _make_page(tab_id: String) -> ScrollContainer:
+	if tab_id == "controles":
+		return _make_controls_page()
 	var scroll = ScrollContainer.new()
 	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -241,6 +250,7 @@ func _make_row(section: String, data: Dictionary, index: int) -> PanelContainer:
 		"toggle": control = _make_toggle(section, data)
 		"slider": control = _make_slider(section, data)
 		"opciones": control = _make_option(section, data)
+		"tecla": control = _make_key_button(data)
 	if control:
 		h.add_child(control)
 		# con joystick, enfocar el control de la fila hace lo mismo que pasar el mouse
@@ -335,6 +345,78 @@ func _make_footer_button(text: String) -> Button:
 
 # ---------- valores ----------
 
+# ---------- pestana Controles (teclas del teclado) ----------
+
+func _make_controls_page() -> ScrollContainer:
+	_key_buttons.clear()
+	var scroll = ScrollContainer.new()
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.visible = false
+	var list = VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 6)
+	scroll.add_child(list)
+	var note = Label.new()
+	note.text = "Haz clic en una tecla y presiona la nueva (Esc cancela). Si la tecla ya la usa otro movimiento, se intercambian. E (interactuar) y Esc (pausa) no se pueden cambiar. El joystick siempre usa los mismos botones."
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(0, 60)
+	note.add_theme_font_size_override("font_size", 18)
+	note.add_theme_color_override("font_color", Color(0.72, 0.85, 0.83))
+	list.add_child(note)
+	var i = 0
+	for d in KeyBindings.ACTIONS:
+		list.add_child(_make_row("controles", {"tipo": "tecla", "clave": d.action, "texto": d.texto, "desc": d.desc}, i))
+		i += 1
+	return scroll
+
+func _make_key_button(data: Dictionary) -> Button:
+	var b = Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(240, 44)
+	b.add_theme_font_size_override("font_size", 22)
+	b.text = KeyBindings.key_text(KeyBindings.current_key(data.clave))
+	b.pressed.connect(_begin_capture.bind(data.clave))
+	_key_buttons[data.clave] = b
+	return b
+
+func _refresh_key_buttons() -> void:
+	for action in _key_buttons:
+		var b: Button = _key_buttons[action]
+		if is_instance_valid(b):
+			b.text = KeyBindings.key_text(KeyBindings.current_key(action))
+			b.modulate = Color(1.2, 1.15, 0.7) if KeyBindings.is_custom(action) else Color.WHITE
+
+func _begin_capture(action: String) -> void:
+	_refresh_key_buttons()
+	_capturing = action
+	var b: Button = _key_buttons[action]
+	b.text = "Presiona una tecla..."
+	b.modulate = Color(0.6, 1.0, 0.9)
+	_play_ui_sound()
+
+func _end_capture(message: String) -> void:
+	_capturing = ""
+	_refresh_key_buttons()
+	if message != "":
+		_desc_label.text = message
+	else:
+		_play_ui_sound()
+
+# mientras espera una tecla, se queda con todo el teclado (incluido Esc)
+func _input(event: InputEvent) -> void:
+	if _capturing == "": return
+	if event is InputEventKey and event.pressed and not event.echo:
+		get_viewport().set_input_as_handled()
+		var code: int = event.physical_keycode if event.physical_keycode != 0 else event.keycode
+		if code == KEY_ESCAPE:
+			_end_capture("")
+		else:
+			_end_capture(KeyBindings.set_key(_capturing, code))
+	elif event is InputEventJoypadButton and event.pressed:
+		get_viewport().set_input_as_handled()
+		_end_capture("")
+
 func _get_setting(section: String, key: String) -> Variant:
 	if _gs: return _gs.get_value(section, key)
 	return FxSettings.DEFAULTS[section][key]
@@ -357,7 +439,11 @@ func _on_option_selected(index: int, section: String, key: String, valores: Arra
 
 func _on_reset_pressed() -> void:
 	if not _gs: return
-	_gs.reset_section(_current_tab)
+	if _current_tab == "controles":
+		_capturing = ""
+		KeyBindings.reset_all()
+	else:
+		_gs.reset_section(_current_tab)
 	# rearma la pagina para que muestre los valores por defecto
 	var old = _pages[_current_tab]
 	var page = _make_page(_current_tab)

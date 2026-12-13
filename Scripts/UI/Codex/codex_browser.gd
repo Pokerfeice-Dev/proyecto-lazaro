@@ -48,7 +48,8 @@ func configure(next_category: String, only_research: bool = false) -> void:
 	if category == "synergies":
 		for entry in OmniaCatalog._synergy_entries():
 			var owned = GameData.is_synergy_unlocked(entry.id)
-			if research_only and not owned: continue
+			# en el módulo de investigaciones solo quedan las pendientes: las ya descubiertas pasan a DESCUBIERTAS
+			if research_only and (not owned or GameData.is_synergy_discovered(entry.id)): continue
 			_entries.append({"id": entry.id, "name": entry.name, "icon": OmniaCatalog.synergy_ingredients(entry.id)[0].icon if owned and not GameData.is_synergy_discovered(entry.id) else entry.icon, "known": owned, "lore": entry.desc, "stats": ""})
 	else:
 		for id in CodexData.DATA.get(category, {}):
@@ -63,6 +64,14 @@ func configure(next_category: String, only_research: bool = false) -> void:
 			_entries.append(data)
 	_entries.sort_custom(func(a, b): return a.known and not b.known)
 	_filter("")
+
+func _empty_text() -> String:
+	if research_only and _entries.is_empty():
+		for id in OmniaCatalog.synergy_ids():
+			if GameData.is_synergy_discovered(id):
+				return "No quedan investigaciones pendientes: tus sinergias ya están en DESCUBIERTAS. Compra más recetas en O.M.N.I.A."
+		return "Todavía no desbloqueaste investigaciones. Visita O.M.N.I.A. en el laboratorio."
+	return "No hay registros que coincidan con tu búsqueda."
 
 func _filter(query: String) -> void:
 	for child in %EntryGrid.get_children():
@@ -85,7 +94,7 @@ func _filter(query: String) -> void:
 		_buttons[entry.id] = card
 	%Count.text = "1 registro" if shown.size() == 1 else "%d registros" % shown.size()
 	%Empty.visible = shown.is_empty()
-	%Empty.text = "Todavía no desbloqueaste investigaciones. Visita O.M.N.I.A. en el laboratorio." if research_only and _entries.is_empty() else "No hay registros que coincidan con tu búsqueda."
+	%Empty.text = _empty_text()
 	%DetailScroll.visible = not shown.is_empty()
 	if shown.is_empty():
 		selected_id = ""

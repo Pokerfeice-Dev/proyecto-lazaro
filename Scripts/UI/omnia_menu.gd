@@ -47,6 +47,12 @@ var _scroll: ScrollContainer
 var _cards: Dictionary = {} # id -> Button
 var _detail_box: VBoxContainer
 var _active_protocol_label: Label
+var _buy_hint_labels: Array[Label] = [] # "Comprar" con mouse y con joystick (en la galería dice "Reproducir")
+var _columns: HBoxContainer # lista + detalle de las categorías de compra
+var _jukebox_panel: Control # la galería (rocola) ocupa el lugar de las columnas
+var _jukebox: GalleryJukebox
+var _action_btn: Button # botón de compra del detalle (para avisar cuando no se puede)
+var _deny_warning: Control # cartel "Te faltan N de chatarra" del detalle
 
 func _init() -> void:
 	name = "UpgradesMenu"
@@ -166,6 +172,7 @@ func _build_columns(parent: Control) -> void:
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	columns.add_theme_constant_override("separation", 16)
 	parent.add_child(columns)
+	_columns = columns
 
 	var left = UIStyle.panel(UIStyle.TEX_PANEL_INSET)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -178,6 +185,16 @@ func _build_columns(parent: Control) -> void:
 	right.size_flags_stretch_ratio = 0.37
 	columns.add_child(right)
 	_build_detail_column(right)
+
+	# Galería: una sola ventana a todo el ancho (GalleryJukebox), oculta hasta abrir esa pestaña.
+	_jukebox_panel = UIStyle.panel(UIStyle.TEX_PANEL_INSET)
+	_jukebox_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_jukebox_panel.visible = false
+	parent.add_child(_jukebox_panel)
+	_jukebox = GalleryJukebox.new()
+	_jukebox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_jukebox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_jukebox_panel.add_child(_jukebox)
 
 func _build_list_column(container: Control) -> void:
 	var m = UIStyle.padded(20)
@@ -240,6 +257,7 @@ func _build_bottom_bar(parent: Control) -> void:
 	var pad_text = UIStyle.label("Comprar", 18, UIStyle.COLOR_MUTED)
 	buy_text.add_sibling(pad_text)
 	KeycapSwitch.swap(buy_text, pad_text)
+	_buy_hint_labels = [buy_text, pad_text]
 	_add_shortcut(hbox, UIStyle.keycap("Esc"), "Volver")
 
 func _add_shortcut(parent: Control, key: Control, text: String) -> Control:
@@ -259,10 +277,19 @@ func _on_tab_pressed(cat: String) -> void:
 
 func _show_category(cat: String) -> void:
 	_category = cat
+	_update_gallery_dot()
 	for key in _tabs:
 		_style_tab(_tabs[key], key == cat)
+	_update_buy_hint(cat)
+	var gallery = cat == "GALERÍA"
+	_columns.visible = not gallery
+	_jukebox_panel.visible = gallery
+	_scrap_label.text = str(GameData.scrap)
+	if gallery:
+		_jukebox.refresh()
+		return
 	_entries = OmniaCatalog.entries(cat)
-	if _find_entry(_selected_id).is_empty() and _entries.size() > 0:
+	if _find_entry(_selected_id).is_empty() and not _entries.is_empty():
 		_selected_id = _entries[0].id
 	_list_title.text = cat
 	_list_info.text = OmniaCatalog.CATEGORY_INFO.get(cat, "")
@@ -271,6 +298,21 @@ func _show_category(cat: String) -> void:
 	_active_protocol_label.text = _active_protocol_name()
 	_build_list()
 	_refresh_detail()
+
+# "GALERÍA (+N)" cuando hay pistas desbloqueadas que todavía no escuchaste en la rocola.
+func _update_gallery_dot() -> void:
+	var tab: Button = _tabs.get("GALERÍA")
+	if tab == null: return
+	if not tab.has_meta("base_text"):
+		tab.set_meta("base_text", tab.text)
+	var amount = GalleryData.new_track_count()
+	tab.text = str(tab.get_meta("base_text")) + (" (+%d)" % amount if amount > 0 else "")
+
+func _update_buy_hint(cat: String) -> void:
+	if _buy_hint_labels.size() < 2: return
+	var gallery = cat == "GALERÍA"
+	_buy_hint_labels[0].text = "Clic en el disco: reproducir" if gallery else "Doble clic: comprar"
+	_buy_hint_labels[1].text = "Reproducir" if gallery else "Comprar"
 
 func _style_tab(tab: Button, active: bool) -> void:
 	var tex = UIStyle.TEX_TAB_ACTIVE if active else preload("res://Art/Ui/svg/tab_normal.svg")
@@ -345,19 +387,15 @@ func _make_tile(entry: Dictionary, index: int) -> Button:
 # Fila con ícono chico (mejoras y protocolos).
 func _make_row(entry: Dictionary) -> Button:
 	var btn = Button.new()
-	btn.custom_minimum_size = Vector2(0, 76)
+	btn.custom_minimum_size = Vector2(0, 88)
 	btn.focus_mode = Control.FOCUS_NONE
 	var row = _card_content(HBoxContainer.new(), btn)
 	row.add_theme_constant_override("separation", 14)
 
-	var frame = UIStyle.panel(UIStyle.TEX_SLOT["normal"])
-	frame.custom_minimum_size = Vector2(76, 76)
-	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var art = PixelIcon.icon(entry.icon, 68.0, 2) if not str(entry.icon.resource_path if entry.icon else "").ends_with(".svg") else UIStyle.icon(entry.icon, 30)
-	art.modulate = UIStyle.COLOR_GOLD if entry.state in ["activo", "maximo"] else Color.WHITE
-	frame.add_child(art)
-	row.add_child(frame)
+	# miniatura animada: Lázaro con un brillo del color de la mejora y el ícono como insignia
+	var thumb = OmniaShowcase.thumbnail(entry, 64.0)
+	thumb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(thumb)
 
 	var texts = VBoxContainer.new()
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -503,13 +541,20 @@ func _refresh_detail() -> void:
 	var entry = _find_entry(_selected_id)
 	if entry.is_empty(): return
 
-	var frame = UIStyle.panel(UIStyle.TEX_SLOT["equipped" if _is_owned(entry) else "normal"])
-	frame.name = "DetailIcon"
-	frame.custom_minimum_size = Vector2(150, 150)
-	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var art = _entry_icon(entry, 110.0, 0)
-	frame.add_child(art)
-	_detail_box.add_child(frame)
+	if entry.kind in ["upgrade", "protocol"]:
+		# escenario animado que explica qué hace (ver OmniaShowcase)
+		var stage = OmniaShowcase.stage(entry, Vector2(520, 250))
+		stage.name = "DetailIcon"
+		stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_detail_box.add_child(stage)
+	else:
+		var frame = UIStyle.panel(UIStyle.TEX_SLOT["equipped" if _is_owned(entry) else "normal"])
+		frame.name = "DetailIcon"
+		frame.custom_minimum_size = Vector2(150, 150)
+		frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var art = _entry_icon(entry, 110.0, 0)
+		frame.add_child(art)
+		_detail_box.add_child(frame)
 
 	var title = UIStyle.label(entry.name, 26, UIStyle.COLOR_TEXT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -595,8 +640,11 @@ func _add_hint(text: String) -> void:
 
 func _add_action_row(entry: Dictionary) -> void:
 	var cost = OmniaCatalog.shown_cost(entry)
-	if cost > 0 and GameData.scrap < cost:
+	_deny_warning = null
+	var short_of_scrap = cost > 0 and GameData.scrap < cost
+	if short_of_scrap:
 		_add_warning("Te faltan %d de chatarra." % (cost - GameData.scrap))
+		_deny_warning = _detail_box.get_child(_detail_box.get_child_count() - 1)
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	_detail_box.add_child(row)
@@ -605,16 +653,30 @@ func _add_action_row(entry: Dictionary) -> void:
 		row.add_child(UIStyle.label(str(cost), 24, UIStyle.COLOR_GOLD))
 	var btn = UIStyle.button(entry.action, OmniaCatalog.can_act(entry), Vector2(0, 52), 16 if entry.kind == "protocol" else 20)
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn.disabled = not OmniaCatalog.can_act(entry)
+	# sin chatarra el botón queda apagado pero se puede apretar: suena el rechazo y parpadea el aviso
+	btn.disabled = not OmniaCatalog.can_act(entry) and not (short_of_scrap and entry.state == "disponible")
 	btn.pressed.connect(_on_action_pressed)
+	_action_btn = btn
 	row.add_child(btn)
 
 # --- Compra ---
+
+# Compra rechazada: el botón da un golpecito y el aviso de chatarra parpadea en rojo.
+func _deny_feedback() -> void:
+	if is_instance_valid(_action_btn):
+		_action_btn.pivot_offset = _action_btn.size / 2.0
+		var punch = _action_btn.create_tween()
+		punch.tween_property(_action_btn, "scale", Vector2(0.96, 0.96), 0.06)
+		punch.tween_property(_action_btn, "scale", Vector2.ONE, 0.12)
+	if is_instance_valid(_deny_warning):
+		_deny_warning.modulate = Color(1.7, 0.55, 0.55)
+		_deny_warning.create_tween().tween_property(_deny_warning, "modulate", Color.WHITE, 0.5)
 
 func _on_action_pressed() -> void:
 	var entry = _find_entry(_selected_id)
 	if entry.is_empty() or not OmniaCatalog.can_act(entry):
 		_play_sound(CANCEL_SOUND)
+		_deny_feedback()
 		return
 	var was_locked = (entry.kind in TILE_KINDS) and not _is_owned(entry)
 	var bought_synergy = entry.kind == "synergy" and not _is_owned(entry)
@@ -767,12 +829,19 @@ func _play_sound(path: String) -> void:
 func _animate_in() -> void:
 	_is_animating = true
 	var h = get_viewport().get_visible_rect().size.y
-	_window.position.y = h
+	_set_window_shift(h)
 	_backdrop.modulate.a = 0.0
 	create_tween().tween_property(_backdrop, "modulate:a", 1.0, 0.25).set_trans(Tween.TRANS_SINE)
 	var slide = create_tween()
-	slide.tween_property(_window, "position:y", 0.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	slide.tween_method(_set_window_shift, h, 0.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	slide.tween_callback(_finish_open_animation)
+
+# Desplaza toda la ventana en vertical moviendo los dos bordes a la vez. Tocar
+# position.y antes del primer layout (tamaño 0) dejaba la ventana más alta que
+# la pantalla y el pie quedaba fuera de vista.
+func _set_window_shift(offset_y: float) -> void:
+	_window.offset_top = offset_y
+	_window.offset_bottom = offset_y
 
 func _finish_open_animation() -> void:
 	_is_animating = false
@@ -780,11 +849,12 @@ func _finish_open_animation() -> void:
 func close() -> void:
 	if _is_animating or is_queued_for_deletion(): return
 	_is_animating = true
+	SceneTransition.stop_gallery_track(false) # la música del juego sigue donde estaba
 	SceneTransition.set_menu_muffle(false)
 	var h = get_viewport().get_visible_rect().size.y
 	create_tween().tween_property(_backdrop, "modulate:a", 0.0, 0.25)
 	var slide = create_tween()
-	slide.tween_property(_window, "position:y", h, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	slide.tween_method(_set_window_shift, 0.0, h, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	slide.tween_callback(_finish_close)
 
 func _finish_close() -> void:

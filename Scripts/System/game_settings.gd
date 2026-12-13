@@ -20,6 +20,8 @@ const DEFAULTS := {
 		"brillo": 100.0,
 		"escala_hud": 100.0,
 		"vida_numerica": false,
+		"reducir_destellos": false, # baja los destellos de pantalla completa y deja fijas las luces
+		"proyectiles_contraste": false, # aro claro alrededor de los proyectiles enemigos
 	},
 	"video": {
 		"modo_pantalla": 0,      # 0 pantalla completa, 1 ventana, 2 ventana sin bordes
@@ -33,6 +35,7 @@ const DEFAULTS := {
 		"music": 100.0,
 		"sfx": 100.0,
 		"silenciar_sin_foco": false,
+		"cartel_cancion": 1,     # 0 desactivado, 1 aparece y se va, 2 fijo mientras suena (NowPlayingPopup)
 	},
 	"fx": {
 		"polvo_ambiente": true,
@@ -43,6 +46,7 @@ const DEFAULTS := {
 		"volumen_personajes": true,   # shader character_volume (ver CharacterLook)
 		"polvo_pasos": true,
 		"sacudida_camara": true,
+		"intensidad_sacudida": 100.0, # 0 a 100 % de la sacudida de cámara
 		"animacion_salas": true,
 		"particulas_menu": true,
 		"fondo_animado_menu": true,
@@ -81,6 +85,18 @@ static func on(key: String) -> bool:
 	var gs = instance()
 	if not gs: return true
 	return bool(gs.get_flag(key))
+
+## Escala de los destellos de pantalla completa: "Reducir destellos" los baja al 25 %.
+static func flash_scale() -> float:
+	var gs = instance()
+	if gs and bool(gs.get_value("accesibilidad", "reducir_destellos")): return 0.25
+	return 1.0
+
+## Escala de la sacudida de cámara (deslizador de Efectos, 0 a 1).
+static func shake_scale() -> float:
+	var gs = instance()
+	if not gs: return 1.0
+	return clampf(float(gs.get_value("fx", "intensidad_sacudida")) / 100.0, 0.0, 1.0)
 
 static func instance() -> Node:
 	var loop = Engine.get_main_loop()
@@ -155,7 +171,8 @@ func _apply(key: String, value: Variant) -> void:
 		"music": _apply_bus_volume("Music", float(value))
 		"sfx": _apply_bus_volume("SFX", float(value))
 		"polvo_ambiente": _apply_ambient_dust(bool(value))
-		"luces_parpadeantes": _apply_flicker(bool(value))
+		"luces_parpadeantes": _apply_flicker(bool(value) and not bool(get_value("accesibilidad", "reducir_destellos")))
+		"reducir_destellos": _apply_flicker(bool(get_value("fx", "luces_parpadeantes")) and not bool(value))
 		"vineta": _apply_vignette(bool(value))
 		"sombras": _set_group_visible("drop_shadows", bool(value))
 		"sombras_proyectadas", "volumen_personajes": CharacterLook.refresh_all(get_tree())

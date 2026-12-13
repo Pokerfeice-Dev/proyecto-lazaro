@@ -26,6 +26,7 @@ func setup(dir: Vector2, dmg: float, target: String, _is_crit: bool = false):
 
 func _ready():
 	anim_sprite.play("shoot")
+	ProjectileContrast.attach(self)
 	get_tree().create_timer(lifetime).timeout.connect(queue_free)
 
 func _physics_process(delta):

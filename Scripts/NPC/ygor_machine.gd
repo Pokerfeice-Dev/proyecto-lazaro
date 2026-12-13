@@ -3,8 +3,10 @@ class_name YgorMachine
 
 ## Máquinas de uso múltiple de la tienda de Ygor (como las de The Binding of Isaac).
 ##   "vida"      -> cura un 30% de la vida máxima; cada uso cuesta más
-##   "azar"      -> paga carne y sale un objeto, un poco de vida, carne de vuelta o nada
-##   "reciclaje" -> se come el último objeto de la mochila y devuelve carne
+##   "azar"      -> paga carne y sale un objeto, un poco de vida, carne de vuelta o nada; cada tirada cuesta más
+##   "reciclaje" -> se come el último objeto de la mochila y devuelve carne según la pieza (la mitad que antes)
+## El aumento de precio se guarda en GameData.ygor_machine_uses y dura toda la partida: al entrar a
+## otra tienda de Ygor la máquina sigue con el precio que ya había subido (no se reinicia por sala).
 ## Son una escena (Scenes/Ygor/ygor_machine.tscn) con su sprite animado, cuerpo, zona de
 ## interacción, cartel y luz; las tres variantes (vida, suerte, recicladora) son escenas
 ## heredadas que solo cambian `kind`, así se pueden poner a mano en cualquier sala.
@@ -18,11 +20,16 @@ const VIDA_BASE_COST := 8
 const VIDA_COST_STEP := 4
 const VIDA_HEAL_RATIO := 0.3
 const AZAR_COST := 6
+const AZAR_COST_STEP := 2
 const AZAR_MAX_ITEMS := 2
 const AZAR_HEAL_RATIO := 0.15
 const AZAR_FLESH_BACK := 12
-const RECYCLE_BODY := 10
-const RECYCLE_WEAPON := 14
+# Carne que devuelve la recicladora según el tier de la pieza (1 básica, 2 media, 3 fuerte; ver
+# EnemyDrops.TIER). Es la mitad de lo que daba antes (10 cuerpo / 14 arma, sin importar la pieza).
+const RECYCLE_BODY := {1: 3, 2: 5, 3: 8}
+const RECYCLE_WEAPON := {1: 4, 2: 7, 3: 10}
+# Piezas que valen menos que su tier (archivo -> carne): la mandíbula de las abejas carnívoras es mala.
+const RECYCLE_WEAK := {"mandibula_carnivora.tres": 2}
 
 const COLORS := {
 	"vida": Color(1.0, 0.32, 0.38),
@@ -40,8 +47,13 @@ const TITLES := {
 
 @export_enum("vida", "azar", "reciclaje") var kind: String = "vida"
 
-var uses := 0
-var items_given := 0
+# usos y premios de esta máquina en lo que va de la partida (se guardan en GameData)
+var uses: int:
+	get: return int(GameData.ygor_machine_uses.get(kind, 0))
+	set(value): GameData.ygor_machine_uses[kind] = value
+var items_given: int:
+	get: return int(GameData.ygor_machine_uses.get(kind + "_premios", 0))
+	set(value): GameData.ygor_machine_uses[kind + "_premios"] = value
 var broken := false
 var player_in_range := false
 var player_ref: Node2D = null
@@ -68,6 +80,7 @@ func _ready() -> void:
 	# cartel de interacción con el estilo de la UI nueva (copia este Label)
 	InteractPrompt.mirror(label)
 	DropShadow.attach_to(self, Vector2(34.0, 12.0), Vector2(0.0, 1.0), 0.4)
+	broken = kind == "azar" and items_given >= AZAR_MAX_ITEMS # ya dio todos sus premios en una tienda anterior
 	_apply_look()
 	_update_label()
 
@@ -89,7 +102,7 @@ func _process(delta: float) -> void:
 func _cost() -> int:
 	match kind:
 		"vida": return VIDA_BASE_COST + uses * VIDA_COST_STEP
-		"azar": return AZAR_COST
+		"azar": return AZAR_COST + uses * AZAR_COST_STEP
 	return 0
 
 func _update_label() -> void:
@@ -146,6 +159,7 @@ func _use() -> void:
 func _pay(amount: int) -> bool:
 	if not GameData.spend_flesh(amount):
 		_flash_error()
+		_float_text("Te faltan %d carne" % maxi(1, amount - GameData.flesh), Color(1.0, 0.5, 0.5))
 		return false
 	return true
 
@@ -186,6 +200,7 @@ func _use_reciclaje() -> void:
 	var item = _recycle_target()
 	if not item:
 		_flash_error()
+		_float_text("Mochila vacía", Color(0.8, 0.8, 0.8))
 		return
 	var inv = _inventory()
 	if not inv: return
@@ -251,9 +266,15 @@ func _any_player_inventory() -> Node:
 	return p.get_node_or_null("Inventory") if p else null
 
 func _recycle_value(item: ItemData) -> int:
-	if item and "/Weapons/" in item.resource_path:
-		return RECYCLE_WEAPON
-	return RECYCLE_BODY
+	if not item: return 0
+	var path := item.resource_path
+	var weak: Dictionary = RECYCLE_WEAK
+	if weak.has(path.get_file()):
+		return int(weak[path.get_file()])
+	var tier: int = int(EnemyDrops.TIER.get(path, 2))
+	if "/Weapons/" in path:
+		return int(RECYCLE_WEAPON[tier])
+	return int(RECYCLE_BODY[tier])
 
 func _spin() -> void:
 	sprite.speed_scale = SPIN_SPEED # los rodillos giran rápido mientras tira

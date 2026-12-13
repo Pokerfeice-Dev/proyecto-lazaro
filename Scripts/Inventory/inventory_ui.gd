@@ -113,6 +113,7 @@ var selected_codex_category: String = "enemies"
 @onready var codex_grid: GridContainer = %CodexGrid
 @onready var research_browser: Control = %ResearchBrowser
 @onready var tab_research_btn: Button = %TabResearchBtn
+var synergy_hub: SynergyHub
 var codex_category_buttons: Dictionary = {}
 @onready var codex_progress_label: Label = %CodexProgressLabel
 
@@ -158,6 +159,14 @@ func _ready() -> void:
 			body_slots[node.slot_type] = node
 	for button in %CodexCategories.get_children():
 		codex_category_buttons[button.get_meta("category")] = button
+	GameData.codex_new_changed.connect(_update_codex_new_dots)
+	_update_codex_new_dots()
+	# SINERGIAS: una sola pestaña (afuera del códice) con las sub-pestañas Investigar y Descubiertas
+	synergy_hub = SynergyHub.new()
+	research_browser.get_parent().add_child(synergy_hub)
+	synergy_hub.set_anchors_preset(Control.PRESET_FULL_RECT)
+	synergy_hub.visible = false
+	synergy_hub.setup(research_browser)
 	if inventory:
 		inventory.inventory_updated.connect(update_items_list)
 	if equipment:
@@ -420,7 +429,7 @@ func _focus_first_slot() -> void:
 					slot.grab_focus()
 					return
 		"CODEX": _focus_codex()
-		"RESEARCH": research_browser.focus_first()
+		"RESEARCH": synergy_hub.focus_first()
 
 ## X del joystick sobre un casillero:
 ##  - si antes elegiste un objeto de la mochila con A y el casillero de equipo
@@ -494,7 +503,7 @@ func update_ui() -> void:
 	if current_tab == "CODEX":
 		_refresh_codex_grid()
 	elif current_tab == "RESEARCH":
-		research_browser.configure("synergies", true)
+		synergy_hub.refresh()
 
 func _update_header_data() -> void:
 	if capacity_label and inventory:
@@ -1363,7 +1372,7 @@ func _get_preview_delta(stat_name: String) -> String:
 func _on_inventory_tab_pressed() -> void:
 	current_tab = "INVENTORY"
 	_set_inventory_hints(true)
-	research_browser.hide()
+	synergy_hub.hide()
 	_apply_tab_style(tab_research_btn, false)
 	main_three_columns.visible = true
 	codex_view.visible = false
@@ -1372,16 +1381,28 @@ func _on_inventory_tab_pressed() -> void:
 	_hide_tooltip()
 	update_ui()
 
+# Al abrir el códice: si se descubrió algo, abre en esa categoría (con la ficha marcada NUEVO);
+# si no, vuelve a la última categoría que se miró.
+func _pick_codex_category() -> void:
+	var target := GameData.codex_last_category
+	var fresh := GameData.codex_new_category
+	if fresh != "" and GameData.codex_new_count(fresh) > 0:
+		target = fresh
+	GameData.codex_new_category = ""
+	if target != "" and codex_category_buttons.has(target):
+		selected_codex_category = target
+
 func _on_codex_tab_pressed() -> void:
 	current_tab = "CODEX"
 	_set_inventory_hints(false)
-	research_browser.hide()
+	synergy_hub.hide()
 	_apply_tab_style(tab_research_btn, false)
 	main_three_columns.visible = false
 	codex_view.visible = true
 	_apply_tab_style(tab_inventory_btn, false)
 	_apply_tab_style(tab_codex_btn, true)
 	_hide_tooltip()
+	_pick_codex_category()
 	_refresh_codex_grid()
 
 func _on_filter_pressed(filter_type: String) -> void:
@@ -1399,6 +1420,7 @@ func _on_sort_option_selected(index: int) -> void:
 
 func _on_codex_category_pressed(cat: String) -> void:
 	selected_codex_category = cat
+	GameData.codex_last_category = cat
 	_hide_tooltip()
 	_refresh_codex_grid()
 	_focus_first_slot.call_deferred()
@@ -1407,6 +1429,7 @@ func _on_codex_category_pressed(cat: String) -> void:
 # las sinergias usan fichas grandes (CodexSynergyCard).
 func _refresh_codex_grid() -> void:
 	if not codex_grid: return
+	_update_codex_new_dots()
 	for key in codex_category_buttons:
 		_apply_tab_style(codex_category_buttons[key], key == selected_codex_category)
 	for c in codex_grid.get_children():
@@ -1460,12 +1483,12 @@ func _on_research_tab_pressed() -> void:
 	_set_inventory_hints(false)
 	main_three_columns.hide()
 	codex_view.hide()
-	research_browser.show()
+	synergy_hub.show()
 	_apply_tab_style(tab_inventory_btn, false)
 	_apply_tab_style(tab_codex_btn, false)
 	_apply_tab_style(tab_research_btn, true)
 	_hide_tooltip()
-	research_browser.configure("synergies", true)
+	synergy_hub.refresh()
 
 # ── Tooltip Flotante ──────────────────────────────────────────────────────────
 
@@ -1530,3 +1553,16 @@ func _on_weapon_badge_unhovered() -> void:
 func _set_inventory_hints(enabled: bool) -> void:
 	%BottomBar.get_node("MarginContainer/HBoxContainer/HBoxContainer2").visible = enabled
 	%BottomBar.get_node("MarginContainer/HBoxContainer/HBoxContainer3").visible = enabled
+
+# Cantidad de entradas nuevas (sin ver) junto a cada categoría del códice y a la pestaña.
+func _update_codex_new_dots() -> void:
+	for key in codex_category_buttons:
+		_set_new_suffix(codex_category_buttons[key], GameData.codex_new_count(key))
+	if tab_codex_btn:
+		_set_new_suffix(tab_codex_btn, GameData.codex_new_total())
+
+func _set_new_suffix(btn: Button, amount: int) -> void:
+	if not btn.has_meta("base_text"):
+		btn.set_meta("base_text", btn.text)
+	var base: String = btn.get_meta("base_text")
+	btn.text = base + (" (+%d)" % amount if amount > 0 else "")

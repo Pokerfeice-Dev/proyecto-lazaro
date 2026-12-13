@@ -157,7 +157,7 @@ func _shake_offset(amount: float) -> Vector2:
 # Destello blanco que tapa la pantalla y se va (encima de todo el menú).
 func _flash_screen() -> void:
 	var flash = ColorRect.new()
-	flash.color = Color(1.0, 0.97, 0.9, 0.9)
+	flash.color = Color(1.0, 0.97, 0.9, 0.9 * FxSettings.flash_scale())
 	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(flash)
 	flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

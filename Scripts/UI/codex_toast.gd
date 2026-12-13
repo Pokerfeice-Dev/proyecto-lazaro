@@ -93,6 +93,13 @@ func _build_ui() -> void:
 	lbl_name.add_theme_color_override("font_color", Color(1, 1, 1))
 	vbox.add_child(lbl_name)
 
+	var lbl_hint = Label.new()
+	lbl_hint.text = "Míralo en el Códice, marcado como NUEVO"
+	lbl_hint.add_theme_font_override("font", load("res://Art/Fonts/Exo2-Regular.otf"))
+	lbl_hint.add_theme_font_size_override("font_size", 11)
+	lbl_hint.add_theme_color_override("font_color", Color(0.62, 0.74, 0.76))
+	vbox.add_child(lbl_hint)
+
 func _play_ui_sound() -> void:
 	if not ResourceLoader.exists(UI_SOUND_PATH): return
 	var sfx = AudioStreamPlayer.new()

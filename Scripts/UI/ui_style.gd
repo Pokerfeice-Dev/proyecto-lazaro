@@ -145,7 +145,7 @@ static func keycap(key_text: String, pad_text: String = "") -> PanelContainer:
 	var p = PanelContainer.new()
 	p.custom_minimum_size = Vector2(32, 32)
 	p.add_theme_stylebox_override("panel", nine_slice(TEX_KEYCAP))
-	var l = label(key_text, 14, COLOR_TEXT)
+	var l = label(KeyBindings.display_label(key_text), 14, COLOR_TEXT)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	p.add_child(l)

@@ -207,3 +207,66 @@ static func pad_select(btn: Control, on_select: Callable) -> void:
 	btn.mouse_entered.connect(on_select)
 	btn.focus_entered.connect(on_select)
 	PadFocusable.attach(btn)
+
+# --- Marca NUEVO ---
+
+const NEW_COLOR := Color("#FFD166")
+static var _new_badges: Dictionary = {}
+
+## Cartel NUEVO sobre una ficha que se descubrió jugando y todavía no se vio. Se apaga
+## cuando la miras un momento (mouse o joystick); mark_seen lo apaga a mano.
+static func watch_new(host: Control, category: String, id: String) -> void:
+	if not GameData.is_codex_new(category, id): return
+	var badge = _new_badge()
+	var holder: Control = badge
+	if host is Container:
+		# un contenedor estira a sus hijos: el cartel va dentro de una capa suelta para quedar en la esquina
+		holder = Control.new()
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.offset_top = -9 # sube un poco para no tapar los iconos de la ficha
+		holder.add_child(badge)
+	host.add_child(holder)
+	_new_badges[category + "/" + id] = holder
+	var state := {"over": false}
+	var arm = func():
+		state.over = true
+		await host.get_tree().create_timer(0.6).timeout
+		if state.over and is_instance_valid(host):
+			mark_seen(category, id)
+	host.mouse_entered.connect(arm)
+	host.focus_entered.connect(arm)
+	host.mouse_exited.connect(func(): state.over = false)
+	host.focus_exited.connect(func(): state.over = false)
+
+static func mark_seen(category: String, id: String) -> void:
+	GameData.mark_codex_seen(category, id)
+	var key = category + "/" + id
+	var badge = _new_badges.get(key)
+	_new_badges.erase(key)
+	if is_instance_valid(badge):
+		badge.queue_free()
+
+static func _new_badge() -> Control:
+	var badge = PanelContainer.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.z_index = 5
+	badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	badge.offset_top = 4
+	badge.offset_right = -4
+	var style = StyleBoxFlat.new()
+	style.bg_color = NEW_COLOR
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 6
+	style.content_margin_right = 6
+	style.content_margin_top = 1
+	style.content_margin_bottom = 1
+	badge.add_theme_stylebox_override("panel", style)
+	var label = UIStyle.label("NUEVO", 11, Color("#14110A"))
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_child(label)
+	badge.tree_entered.connect(func():
+		var pulse = badge.create_tween().set_loops()
+		pulse.tween_property(badge, "modulate:a", 0.55, 0.7).set_trans(Tween.TRANS_SINE)
+		pulse.tween_property(badge, "modulate:a", 1.0, 0.7).set_trans(Tween.TRANS_SINE))
+	return badge

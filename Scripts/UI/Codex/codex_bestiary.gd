@@ -16,12 +16,43 @@ const COLUMNS := 3
 var _detail: VBoxContainer
 var _tiles: Dictionary = {}
 var _selected: String = ""
+var _detail_holder: Control # columna derecha: la vitrina se desliza dentro y acompaña el scroll
+var _detail_panel: Control
+var _page_scroll: ScrollContainer
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 24)
 	add_child(_build_grid())
 	add_child(_build_detail_panel())
 	_select(_first_id())
+	_hook_scroll.call_deferred()
+
+# La lista de especimenes es más alta que la pantalla y la página entera hace scroll:
+# la vitrina acompaña el scroll para que siempre se vea el enemigo elegido.
+func _hook_scroll() -> void:
+	var node: Node = get_parent()
+	while node and not node is ScrollContainer:
+		node = node.get_parent()
+	if node == null: return
+	_page_scroll = node
+	_page_scroll.get_v_scroll_bar().value_changed.connect(func(_v): _follow_scroll())
+	_detail_holder.resized.connect(_follow_scroll)
+	_detail_panel.resized.connect(_follow_scroll)
+	_follow_scroll()
+
+func _follow_scroll() -> void:
+	if _page_scroll == null or not is_instance_valid(_page_scroll): return
+	# posición de la columna dentro del contenido, sumando posiciones locales: global_position
+	# todavía no refleja el scroll nuevo cuando llega la señal (el ScrollContainer acomoda después)
+	var top_in_content: float = 0.0
+	var n: Control = _detail_holder
+	while n != null and n.get_parent() != _page_scroll:
+		top_in_content += n.position.y
+		n = n.get_parent() as Control
+	var room: float = maxf(0.0, _detail_holder.size.y - _detail_panel.size.y)
+	var y: float = clampf(_page_scroll.scroll_vertical - top_in_content + 8.0, 0.0, room)
+	_detail_panel.offset_top = y
+	_detail_panel.offset_bottom = y
 
 # --- Grilla de especímenes ---
 
@@ -55,6 +86,7 @@ func _tile(id: String) -> Control:
 		btn.add_child(_corner_badge())
 	CodexKit.pad_select(btn, _select.bind(id))
 	btn.pressed.connect(_select.bind(id))
+	CodexKit.watch_new(btn, CATEGORY, id)
 	_tiles[id] = btn
 	return btn
 
@@ -69,17 +101,24 @@ func _corner_badge() -> Control:
 
 func _build_detail_panel() -> Control:
 	var panel = UIStyle.panel(UIStyle.TEX_PANEL_INSET)
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.custom_minimum_size = Vector2(860, 470)
+	panel.custom_minimum_size = Vector2(0, 470)
 	var m = UIStyle.padded(22)
 	panel.add_child(m)
 	_detail = VBoxContainer.new()
 	m.add_child(_detail)
-	return panel
+	_detail_panel = panel
+	# la columna ocupa todo el alto de la fila; la vitrina se acomoda a mano adentro
+	_detail_holder = Control.new()
+	_detail_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail_holder.custom_minimum_size = Vector2(860, 470)
+	_detail_holder.add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	return _detail_holder
 
 func _select(id: String) -> void:
 	if id == _selected or id == "": return
 	_selected = id
+	CodexKit.mark_seen(CATEGORY, id)
 	for key in _tiles:
 		_tiles[key].set_pressed_no_signal(key == id)
 	for c in _detail.get_children():

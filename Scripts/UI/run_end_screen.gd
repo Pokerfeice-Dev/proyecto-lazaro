@@ -14,6 +14,8 @@ const ICON_TIME := preload("res://Art/Ui/svg/icon_fire_rate.svg")
 const ICON_ROOM := preload("res://Art/Ui/svg/icon_range.svg")
 const ICON_KILLS := preload("res://Art/Ui/svg/icon_damage.svg")
 const ICON_KILLER := preload("res://Art/Ui/svg/icon_warning.svg")
+const ICON_WEAPONS := preload("res://Art/Ui/svg/icon_projectiles.svg")
+const ICON_SYNERGY := preload("res://Art/Ui/svg/icon_energy.svg")
 const ICON_SCRAP := preload("res://Art/Scrap/Scrap_icon.png")
 const FONT_BIG := preload("res://Art/Fonts/Dekatron-SemiBold.otf")
 const LAB_SCENE := "res://Scenes/Rooms/lab_room.tscn"
@@ -215,6 +217,9 @@ func _fill_rows() -> void:
 		_add_row(ICON_ROOM, "SALAS RECORRIDAS", "", _text_value("1 - %d" % GameData.current_run_room))
 	_add_row(ICON_KILLS, "ENEMIGOS ELIMINADOS", "", _count_value(GameData.run_enemies_killed))
 	_add_row(ICON_SCRAP, "CHATARRA OBTENIDA", "EN ESTA RUN", _count_value(GameData.run_scrap_collected))
+	_add_row(ICON_WEAPONS, "ARMAS", "CON LAS QUE JUGASTE", _weapons_value())
+	_add_row(ICON_SYNERGY, "SINERGIAS", "ACTIVADAS", _count_value(GameData.run_synergies.size()))
+	_add_synergy_names()
 	_add_protocol_summary()
 	if not victory:
 		var killer = _text_value(GameData.last_killer)
@@ -222,6 +227,27 @@ func _fill_rows() -> void:
 		killer.add_theme_font_size_override("font_size", 22)
 		_add_row(ICON_KILLER, "TE HA MATADO", "FUENTE DE DAÑO", killer)
 		_add_joke(GameData.last_killer)
+
+# Nombres de las armas elegidas (distancia + cuerpo a cuerpo), en texto mas chico para que entren.
+func _weapons_value() -> Label:
+	var names: Array[String] = []
+	for id in [GameData.chosen_primary_weapon, GameData.chosen_melee_weapon]:
+		names.append(str(CodexKit.entry("weapons", id).get("name", id)))
+	var l = _text_value(" + ".join(names))
+	l.add_theme_font_size_override("font_size", 20)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	return l
+
+# Debajo de la fila de sinergias: cuales fueron, en una linea chica.
+func _add_synergy_names() -> void:
+	if GameData.run_synergies.is_empty(): return
+	var names: Array[String] = []
+	for id in GameData.run_synergies:
+		names.append(str(SynergyManager.SYNERGIES.get(id, {}).get("name", id)))
+	var l = UIStyle.label(", ".join(names), 14, UIStyle.COLOR_MUTED)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_rows.add_child(l)
 
 func _add_protocol_summary() -> void:
 	var summary: String = GameData.protocol_summary()
