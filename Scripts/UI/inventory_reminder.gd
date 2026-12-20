@@ -40,5 +40,14 @@ func _on_input_mode_changed(_gamepad: bool) -> void:
 
 func _refresh() -> void:
 	visible = GameData.needs_inventory_reminder()
-	var key := "Y" if InputMode.is_gamepad() else "I"
-	_message.text = "[center]Toca %s para abrir el inventario y equipar objetos[/center]" % UIStyle.colored_text(key, "positive")
+	if InputMode.is_gamepad():
+		_message.text = "[center]Toca %s para abrir el inventario y equipar objetos[/center]" % UIStyle.colored_text("Y", "positive")
+		return
+	var keys: Array[String] = []
+	for ev in InputMap.action_get_events("toggle_inventory"):
+		var k := ev as InputEventKey
+		if k != null:
+			keys.append(UIStyle.colored_text(KeyBindings.key_text(k.physical_keycode if k.physical_keycode != 0 else k.keycode), "positive"))
+	if keys.is_empty():
+		keys.append(UIStyle.colored_text("I", "positive"))
+	_message.text = "[center]Toca %s para abrir el inventario y equipar objetos[/center]" % " o ".join(keys)

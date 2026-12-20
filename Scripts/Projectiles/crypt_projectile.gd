@@ -2,7 +2,7 @@ extends Area2D
 
 @export var speed := 300.0
 @export var damage := 12
-@export var source_name := "Escuadrón de la muerte"
+@export var source_name := "Trooper"
 var direction := Vector2.RIGHT
 var _spent := false
 

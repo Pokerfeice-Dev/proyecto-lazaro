@@ -154,7 +154,7 @@ func _process_body_hit(body: Node2D) -> void:
 	_handle_piercing_or_destroy(body)
 
 func _record_player_enemy_hit(body: Node2D) -> void:
-	if get_meta("protocol_metric", "") in ["bee_damage", "echo_damage"]: return
+	if get_meta("protocol_metric", "") in ["bee_damage", "echo_damage", "aux_damage"]: return
 	if target_group == "player" or not body.is_in_group("enemy"):
 		return
 	var player = get_tree().get_first_node_in_group("player")

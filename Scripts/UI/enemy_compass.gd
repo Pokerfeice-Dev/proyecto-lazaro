@@ -20,6 +20,7 @@ var _enemy_poll_timer: float = 0.0
 const ENEMY_POLL_INTERVAL: float = 0.12
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS # sigue corriendo en pausa solo para esconderse
 	z_index = 4095
 	add_to_group("enemy_compass") # GameSettings la muestra/oculta en vivo
 	visible = FxSettings.on("brujula_enemigos")
@@ -43,6 +44,8 @@ func _process(delta: float) -> void:
 	_update_compass(delta)
 
 func _update_compass(delta: float) -> void:
+	# En pausa (inventario, menús) las flechas se esconden: z_index 4095 las dibujaba sobre la interfaz.
+	modulate.a = 0.0 if get_tree().paused else 1.0
 	if get_tree().paused: return
 	var room = get_tree().get_first_node_in_group("combat_room")
 	var room_id: int = room.get_instance_id() if room else 0

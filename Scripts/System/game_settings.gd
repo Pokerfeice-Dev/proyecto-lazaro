@@ -58,6 +58,10 @@ const DEFAULTS := {
 		"marcador_lazaro": true, # anillo turquesa debajo de Lázaro
 		"botones_armas_hud": true, # botón de cada arma encima de su círculo en el HUD
 	},
+	# Funciones en fase de prueba: apagadas por defecto, se activan desde Opciones > Experimentos.
+	"experimentos": {
+		"companeros": false, # bichos geométricos que acompañan a Lázaro en combate
+	},
 }
 
 var _brightness_rect: ColorRect

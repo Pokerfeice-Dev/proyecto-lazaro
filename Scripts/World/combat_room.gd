@@ -22,7 +22,7 @@ var _scheduled_enemies: Array[WeakRef] = []
 const ENEMY_IDS := {
 	"EnemyFollower": "follower", "EnemyShooter": "shooter", "EnemyTank": "tank", "EnemyTurret": "turret", "EnemySummoner": "summoner",
 	"EnemyKamikaze": "kamikaze", "EnemyKiter": "kiter", "EnemyShielder": "shielder", "EnemyWanderingArm": "wandering_arm", "EnemyHollowTorso": "hollow_torso", "EnemyLazarusEcho": "lazarus_echo",
-	"CryptGargoyle": "crypt_gargoyle", "CryptGhoul": "crypt_ghoul", "CryptDeathSquad": "crypt_death_squad", "CryptCentipede": "crypt_centipede", "CryptLaserEye": "crypt_laser_eye", "CryptDeadBeekeeperSummoner": "crypt_dead_beekeeper", "CryptBellKeeper": "crypt_bell_keeper"
+	"CryptGargoyle": "crypt_gargoyle", "CryptGhoul": "crypt_ghoul", "CryptDeathSquad": "crypt_death_squad", "CryptCentipede": "crypt_centipede", "CryptLaserEye": "crypt_laser_eye", "CryptDeadBeekeeperSummoner": "crypt_dead_beekeeper", "CryptBellKeeper": "crypt_bell_keeper", "CryptCherub": "crypt_cherub"
 }
 
 # Enemigos del rediseño: los que aparecen en la zona 1 y 2 (kamikaze, kiter, escudero) y los de la zona 3.
@@ -43,6 +43,7 @@ const CRYPT_ENEMY_SCENES := {
 	"crypt_death_squad": "res://Scenes/Enemies/Crypt/CryptDeathSquad.tscn",
 	"crypt_laser_eye": "res://Scenes/Enemies/Crypt/CryptLaserEye.tscn",
 	"crypt_dead_beekeeper": "res://Scenes/Enemies/Crypt/CryptDeadBeekeeperSummoner.tscn",
+	"crypt_cherub": "res://Scenes/Enemies/Crypt/CryptCherub.tscn",
 }
 
 @export_category("Rewards")

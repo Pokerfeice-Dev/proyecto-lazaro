@@ -79,6 +79,9 @@ const PROTOCOLOS := [
 	{"id": "blindaje_reactivo", "name": "Blindaje Reactivo", "desc": "Tras recibir un golpe, ganas +2 de defensa durante 3 segundos para los siguientes impactos. Se recarga en 7 segundos desde su activación.", "cost": 600, "icon": "icon_armor"},
 	{"id": "furia_de_titanio", "name": "Furia de Titanio", "desc": "Con menos del 30% de vida: +35% de velocidad de ataque.", "cost": 700, "icon": "icon_fire_rate"},
 	{"id": "reciclaje_instantaneo", "name": "Reciclaje Instantáneo", "desc": "Recicla una pieza de tu mochila por zona desde el inventario y obtén 40 de chatarra. Cada jefe derrotado también otorga 50 de chatarra extra.", "cost": 700, "icon": "res://Art/Scrap/Scrap_icon.png"},
+	{"id": "arma_auxiliar", "name": "Arma Auxiliar", "desc": "Un cañón flotante te acompaña y dispara solo al enemigo más cercano. Hace el 40% del daño de tu arma principal. No ocupa ningún slot.", "cost": 800, "icon": "icon_ammo"},
+	{"id": "impulso_cinetico", "name": "Impulso Cinético", "desc": "Al terminar un dash, tus ataques hacen +50% de daño durante 2 segundos.", "cost": 650, "icon": "icon_damage"},
+	{"id": "cosecha_macabra", "name": "Cosecha Macabra", "desc": "Cada 8 enemigos derrotados te dan 3 de carne extra.", "cost": 600, "icon": "icon_torso"},
 ]
 
 # --- Entradas listas para mostrar ---

@@ -69,7 +69,8 @@ static func show_death(tree: SceneTree, screen_position: Vector2 = Vector2(-1, -
 	var s = RunEndScreen.new()
 	s.title_text = "HAS MUERTO"
 	s.death_position = screen_position
-	s.subtitle_text = "VUÉLVETE MÁS FUERTE E INTÉNTALO DE NUEVO"
+	# Victoria recupera el núcleo y despierta la unidad siguiente (la 000 es Prometeo)
+	s.subtitle_text = "UNIDAD %03d CAÍDA  ·  VICTORIA PREPARA LA UNIDAD %03d" % [maxi(GameData.units_lost, 1), maxi(GameData.units_lost, 1) + 1]
 	tree.root.add_child(s)
 	return s
 

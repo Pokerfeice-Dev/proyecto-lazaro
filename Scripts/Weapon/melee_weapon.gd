@@ -394,6 +394,9 @@ func _on_body_entered(body: Node2D) -> void:
 	_apply_damage_to_enemy(body, _style_hit_scale)
 
 func _apply_damage_to_enemy(body: Node2D, damage_scale: float = 1.0) -> void:
+	# marca qué arma lo golpeó último, para la misión "derrota N enemigos con el hacha" de la Galería
+	body.set_meta("last_melee_weapon", id)
+	body.set_meta("last_melee_msec", Time.get_ticks_msec())
 	var final_dmg = damage
 	var final_kb = knockback_force
 	var is_crit = false

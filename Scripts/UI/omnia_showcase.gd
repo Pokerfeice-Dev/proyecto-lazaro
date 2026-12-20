@@ -37,6 +37,9 @@ const ACCENTS := {
 	"blindaje_reactivo": Color("#7FA8FF"),
 	"furia_de_titanio": Color("#FF6A3C"),
 	"reciclaje_instantaneo": Color("#F2B544"),
+	"arma_auxiliar": Color("#FF7A3C"),
+	"impulso_cinetico": Color("#E8C25A"),
+	"cosecha_macabra": Color("#D8566A"),
 }
 
 var _key: String = ""
@@ -549,3 +552,51 @@ func _demo_reciclaje_instantaneo() -> void:
 		_coin(bin + Vector2(14, -34 - k * 40.0), 22.0, 1.0 - k)
 		_text(bin + Vector2(0, -76 - k * 20.0), "+40", 26, Color(_accent, 1.0 - k))
 	_text(Vector2(size.x * 0.5, 24), "UNA PIEZA POR ZONA = CHATARRA", 16, Color(_accent, 0.9))
+
+func _demo_arma_auxiliar() -> void:
+	var p = _loop(2.4)
+	var hc = _hero_center()
+	var ex = _enemy_x()
+	var epos = Vector2(ex, _ground() - 24)
+	_enemy(epos, 1.0, Color("#7B3F4A"), 1.0 - _span(p, 0.35, 0.5) if p > 0.35 and p < 0.5 else 0.0)
+	var gun = hc + Vector2(cos(_t * 1.6) * 46.0, -62.0 + sin(_t * 2.4) * 6.0)
+	var aim = (epos - gun).normalized()
+	draw_rect(Rect2(gun - Vector2(5, 5), Vector2(10, 10)), Color("c8ced6"))
+	draw_line(gun + aim * 3.0, gun + aim * 14.0, Color("c8ced6"), 4.0)
+	draw_circle(gun + aim * 14.0, 2.0, _accent)
+	var travel = _span(p, 0.1, 0.4)
+	if travel > 0.0 and travel < 1.0:
+		_bullet(gun.lerp(epos, travel), _accent, 4.0)
+	_text(Vector2(size.x * 0.5, 24), "UN CAÑÓN TE ACOMPAÑA Y DISPARA SOLO", 16, Color(_accent, 0.9))
+	_text(Vector2(size.x * 0.5, 44), "40% de tu daño · no ocupa slot", 14, Color(1, 1, 1, 0.6))
+
+func _demo_impulso_cinetico() -> void:
+	var p = _loop(3.0)
+	var hc = _hero_center()
+	var ex = _enemy_x()
+	_enemy(Vector2(ex, _ground() - 24), 1.0, Color("#7B3F4A"))
+	var dash = _span(p, 0.0, 0.25)
+	if dash > 0.0 and dash < 1.0:
+		for i in 4:
+			draw_line(hc + Vector2(-30.0 - i * 18.0, -10.0 + i * 5.0), hc + Vector2(-60.0 - i * 18.0, -10.0 + i * 5.0), Color(_accent, 0.6), 3.0)
+	var charged = p > 0.25 and p < 0.85
+	if charged:
+		draw_arc(hc, 52.0, PI * 1.05, PI * 1.95, 24, _accent, 4.0)
+		for i in 4:
+			var q = fposmod(_t * 4.0 + i / 4.0, 1.0)
+			_bullet(Vector2(lerpf(hc.x + 50.0, ex - 22.0, q), hc.y - 6), _accent, 7.0)
+		_text(hc + Vector2(120, -70), "+50% DAÑO", 22, Color(_accent, 0.8 + 0.2 * sin(_t * 8.0)))
+	_text(Vector2(size.x * 0.5, 24), "TRAS UN DASH: +50% DE DAÑO POR 2 SEGUNDOS", 16, Color(_accent, 0.9))
+
+func _demo_cosecha_macabra() -> void:
+	var p = _loop(3.2)
+	var hc = _hero_center()
+	var kills = int(floor(_span(p, 0.0, 0.7) * 8.0))
+	var x0 = size.x * 0.5 - 8 * 11.0
+	for i in 8:
+		var on = i < kills
+		draw_rect(Rect2(Vector2(x0 + i * 22.0, 80), Vector2(16, 16)), Color(_accent, 0.9) if on else Color(1, 1, 1, 0.15))
+	if p > 0.72:
+		var rise = _span(p, 0.72, 1.0)
+		_text(hc + Vector2(0, -80.0 - rise * 40.0), "+3 CARNE", 24, Color(_accent, 1.0 - rise * 0.6))
+	_text(Vector2(size.x * 0.5, 24), "CADA 8 BAJAS: +3 DE CARNE", 16, Color(_accent, 0.9))

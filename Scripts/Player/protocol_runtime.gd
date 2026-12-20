@@ -13,6 +13,8 @@ var flash := 0.0
 var recent_target: Node2D
 var target_left := 0.0
 var bee: Node2D
+var aux_gun: Node2D
+var kinetic_left := 0.0
 var selected_protocol := ""
 
 func _ready() -> void:
@@ -32,21 +34,30 @@ func _process(delta: float) -> void:
 		overload_left = 0.0
 		armor_left = 0.0
 		armor_cooldown = 0.0
+		kinetic_left = 0.0
 	if selected_protocol != GameData.active_protocol:
 		selected_protocol = GameData.active_protocol
 		overload_left = 0.0
 		armor_left = 0.0
 		armor_cooldown = 0.0
+		kinetic_left = 0.0
 		if is_instance_valid(bee): bee.queue_free()
 		bee = null
+		if is_instance_valid(aux_gun): aux_gun.queue_free()
+		aux_gun = null
 	if selected_protocol == "enjambre_residual" and room.is_in_group("combat_room") and not is_instance_valid(bee):
 		bee = preload("res://Scripts/Player/allied_bee.gd").new()
 		room.add_child(bee)
 		bee.global_position = player.global_position + Vector2(-35, -30)
+	if selected_protocol == "arma_auxiliar" and room.is_in_group("combat_room") and not is_instance_valid(aux_gun):
+		aux_gun = preload("res://Scripts/Player/aux_gun.gd").new()
+		room.add_child(aux_gun)
+		aux_gun.global_position = player.global_position + Vector2(0, -34)
 	if player.is_cutscene_frozen or SceneTransition.is_transitioning: return
 	if not combat_started and room.is_in_group("combat_room") and int(room.get("active_enemies")) > 0:
 		start_combat()
 	overload_left = maxf(0.0, overload_left - delta)
+	kinetic_left = maxf(0.0, kinetic_left - delta)
 	armor_left = maxf(0.0, armor_left - delta)
 	armor_cooldown = maxf(0.0, armor_cooldown - delta)
 	flash = maxf(0.0, flash - delta)
@@ -63,7 +74,18 @@ func start_combat() -> void:
 		flash = 0.35
 
 func damage_multiplier() -> float:
-	return 1.2 if GameData.active_protocol == "sobrecarga" and overload_left > 0.0 else 1.0
+	var mult := 1.0
+	if GameData.active_protocol == "sobrecarga" and overload_left > 0.0:
+		mult *= 1.2
+	if GameData.active_protocol == "impulso_cinetico" and kinetic_left > 0.0:
+		mult *= 1.5
+	return mult
+
+## Lo llama el jugador al terminar cada dash: Impulso Cinético da +50% de daño por 2 s.
+func on_dash_end() -> void:
+	if GameData.active_protocol == "impulso_cinetico":
+		kinetic_left = 2.0
+		flash = 0.3
 
 func is_fury_active() -> bool:
 	return GameData.active_protocol == "furia_de_titanio" and player.stats.current_health > 0 and player.stats.current_health < player.stats.max_health * 0.3
@@ -121,13 +143,16 @@ func status_text() -> String:
 		"circuito_emergencia": return "Escudo listo · −50% primer golpe" if shield_ready else "Escudo consumido"
 		"reparacion_autonoma": return "+3 HP al limpiar combate"
 		"nucleo_vampirico": return "%d / 10 bajas · coágulo +2 HP" % GameData.vampiric_kills_counter
-		"sobrecarga": return "+20% daño · %.1f s" % overload_left if overload_left > 0.0 else ("Carga consumida" if combat_started else "Lista al iniciar combate")
+		"sobrecarga": return "+20%% daño · %.1f s" % overload_left if overload_left > 0.0 else ("Carga consumida" if combat_started else "Lista al iniciar combate")
 		"reflejo_sintetico": return "Eco al terminar el dash · 50% daño"
 		"enjambre_residual": return "Abeja aliada · sigue tus ataques"
 		"blindaje_reactivo":
 			if armor_left > 0.0: return "+2 defensa · %.1f s" % armor_left
 			return "Recarga · %.1f s" % armor_cooldown if armor_cooldown > 0.0 else "Blindaje listo"
 		"furia_de_titanio": return "FURIA · +35% velocidad de ataque" if is_fury_active() else "Se activa bajo 30% de vida"
+		"arma_auxiliar": return "Cañón flotante · 40% de tu daño"
+		"impulso_cinetico": return "IMPULSO · +50%% daño · %.1f s" % kinetic_left if kinetic_left > 0.0 else "Haz un dash para cargarlo"
+		"cosecha_macabra": return "%d / 8 bajas · +3 carne" % GameData.harvest_kills_counter
 		"reciclaje_instantaneo": return "Reciclaje usado en esta zona" if GameData.protocol_recycled_levels.has(GameData.current_level) else "1 reciclaje disponible · inventario"
 	return ""
 
@@ -139,6 +164,8 @@ func _draw() -> void:
 		for i in 4:
 			var point := center + Vector2.from_angle(float(i) * PI / 2.0 + PI / 4.0) * 23.0
 			draw_rect(Rect2(point.round() - Vector2(3, 3), Vector2(6, 6)), Color("80e5dd"))
+	if kinetic_left > 0.0:
+		draw_arc(center, 25, PI * 1.05, PI * 1.95, 8, Color(0.9, 0.75, 0.3, 0.8), 2.0)
 	if overload_left > 0.0 or is_fury_active():
 		var color := Color("ffac49") if overload_left > 0.0 else Color("fa4e77")
 		draw_arc(center, 24, PI * 0.1, PI * 0.9, 8, Color(color, 0.75), 2.0)

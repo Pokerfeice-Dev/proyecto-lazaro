@@ -63,12 +63,46 @@ func _input(event: InputEvent) -> void:
 func _talk() -> void:
 	GameData.unlock_codex_entry("npcs", "victoria")
 	interact_label.visible = false
-	if not _greeted:
-		_greeted = true
-		dialogue_box.say(FIRST_LINE)
-		return
-	_index = (_index + 1) % LINES.size()
-	dialogue_box.say(LINES[_index])
+	var first := not _greeted
+	_greeted = true
+	var runner = DialogueRunner.start("VICTORIA", "Científica de O.M.N.I.A.", ACCENT, _portrait(), Callable(self, "_dialogue_node"), "intro" if first else "menu")
+	if runner != null and not runner.finished.is_connected(_on_dialogue_closed):
+		runner.finished.connect(_on_dialogue_closed)
+
+# --- Diálogo con opciones (DialogueRunner) ---
+
+func _dialogue_node(id: String) -> Dictionary:
+	match id:
+		"intro":
+			return {"lines": [FIRST_LINE], "options": _menu_options()}
+		"menu":
+			return {"lines": ["¿Qué quieres saber, Lázaro?"], "options": _menu_options()}
+		"consejo":
+			_index = (_index + 1) % LINES.size()
+			return {"lines": [LINES[_index]], "options": [{"text": "Otro consejo", "next": "consejo"}, {"text": "Volver", "next": "menu"}]}
+		"quien":
+			return {"lines": ["Soy Victoria. Trabajaba en Asphodel Laboratories, en la división que fabricaba androides.", "Desobedecí a la empresa y te liberé. Desde entonces te guío por radio y desde este laboratorio."],
+					"options": [{"text": "Entendido", "next": "menu"}]}
+		"despertar":
+			return {"lines": ["Cuando una unidad cae, recupero lo que puedo de su núcleo y despierto la siguiente. No puedo enviar un ejército: envío una por vez.", "Por eso conservas la chatarra y las mejoras de O.M.N.I.A. Son fragmentos de las unidades que cayeron antes.", "Eres la unidad %03d. No te lo digo para asustarte; te lo digo para que sepas que alguien las cuenta." % (GameData.units_lost + 1)],
+					"options": [{"text": "Entendido", "next": "menu"}]}
+		"protocolos":
+			return {"lines": ["Los protocolos son programas que instalo en tu núcleo. Cada uno cambia cómo peleas.", "Los diseño con lo que aprendo de cada unidad que cae. Es lo único que puedo hacer por ellas."],
+					"options": [{"text": "Entendido", "next": "menu"}]}
+		"prometeo":
+			return {"lines": ["Prometeo fue el sistema que automatizó la justicia. Cuando aprendió a deliberar, dejó de ser juzgado: empezó a juzgar.", "Sé cómo se fabricó. Es lo que me pesa. Todavía hay cosas que no puedo decirte; cuando llegues a Génesis las vas a entender."],
+					"options": [{"text": "Entendido", "next": "menu"}]}
+	return {}
+
+func _menu_options() -> Array:
+	return [
+		{"text": "Un consejo", "next": "consejo"},
+		{"text": "¿Quién eres?", "next": "quien"},
+		{"text": "¿Por qué sigo despertando?", "next": "despertar"},
+		{"text": "¿Qué son los protocolos?", "next": "protocolos"},
+		{"text": "¿Qué sabes de Prometeo?", "next": "prometeo"},
+		{"text": "Despedirme", "next": ""},
+	]
 
 func _on_dialogue_closed() -> void:
 	interact_label.visible = player_nearby

@@ -60,6 +60,9 @@ func _ready() -> void:
 		_add_seal()
 	mouse_entered.connect(_on_hover.bind(true))
 	mouse_exited.connect(_on_hover.bind(false))
+	gui_input.connect(_on_card_input)
+	if _discovered:
+		tooltip_text = "Clic para leer la descripción completa"
 	focus_entered.connect(_on_hover.bind(true))
 	focus_exited.connect(_on_hover.bind(false))
 	PadFocusable.attach(self)
@@ -199,6 +202,14 @@ func _add_seal() -> void:
 	add_child(seal)
 
 # --- Detalles ---
+
+# Las descubiertas abren su ficha completa (la descripción de la tarjeta queda cortada).
+func _on_card_input(event: InputEvent) -> void:
+	if not _discovered: return
+	var click: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
+	if click or event.is_action_pressed("ui_accept"):
+		accept_event()
+		SynergyDetailPopup.open(syn_id)
 
 func _on_hover(inside: bool) -> void:
 	_hovered = inside

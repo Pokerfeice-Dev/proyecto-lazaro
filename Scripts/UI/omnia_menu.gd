@@ -228,10 +228,17 @@ func _build_detail_column(container: Control) -> void:
 	m.add_child(box)
 
 	box.add_child(UIStyle.label("DETALLE", 24, UIStyle.COLOR_TEXT))
+	# El detalle va dentro de un scroll: con recetas largas (sinergias) empujaba la ventana más allá de la pantalla.
+	var detail_scroll = ScrollContainer.new()
+	detail_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UIStyle.style_scroll(detail_scroll)
+	box.add_child(detail_scroll)
 	_detail_box = VBoxContainer.new()
+	_detail_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_detail_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_detail_box.add_theme_constant_override("separation", 10)
-	box.add_child(_detail_box)
+	detail_scroll.add_child(_detail_box)
 
 	box.add_child(UIStyle.divider())
 	var proto_row = HBoxContainer.new()

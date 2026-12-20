@@ -178,6 +178,11 @@ func _build_actions_column(container: Control) -> void:
 	_continue_btn = _add_action(box, "CONTINUAR", true, close)
 	save_btn = _add_action(box, SAVE_TEXT, false, _on_save_pressed)
 	UIStyle.style_text(save_btn, "positive")
+	# Las runs no se retoman: guardar dentro de una guarda el progreso permanente y "Continuar" vuelve al laboratorio.
+	if get_tree().get_first_node_in_group("combat_room") != null:
+		var note = UIStyle.label("Guarda tu progreso permanente (chatarra, mejoras, códice). La run en curso no se retoma: al continuar vuelves al laboratorio.", 14, UIStyle.COLOR_MUTED)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(note)
 	_add_action(box, "MÁS OPCIONES", false, _on_more_options_pressed)
 
 	var spacer = Control.new()

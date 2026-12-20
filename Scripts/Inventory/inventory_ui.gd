@@ -1506,7 +1506,7 @@ func _show_slot_tooltip(item_data: ItemData, slot_rect: Rect2) -> void:
 		UIStyle.style_text(tooltip_rarity, "positive" if is_unlocked else "muted")
 		tooltip_type.text = codex_cat.to_upper()
 		tooltip_desc.text = entry.get("lore", "") if is_unlocked else "Información clasificada."
-		tooltip_stats.text = entry.get("stats", "") if is_unlocked else ""
+		tooltip_stats.text = "" # los stats ya se muestran en el panel de abajo: el globito deja solo la leyenda
 		tooltip_action.text = ""
 	else:
 		tooltip_name.text = item_data.item_name
@@ -1514,9 +1514,10 @@ func _show_slot_tooltip(item_data: ItemData, slot_rect: Rect2) -> void:
 		UIStyle.style_text(tooltip_rarity, "selected")
 		tooltip_type.text = _get_item_type_string(item_data)
 		tooltip_desc.text = _get_item_description(item_data)
-		tooltip_stats.text = _format_item_comparison_stats(item_data)
+		tooltip_stats.text = ""
 		tooltip_action.text = "A: elegir dónde equiparlo • X: equipar o quitar" if InputMode.is_gamepad() else "Clic para seleccionar • Arrastrar para equipar"
 
+	tooltip_stats.visible = false
 	var tooltip_pos = Vector2(slot_rect.end.x + 12, slot_rect.position.y)
 	if tooltip_pos.x + tooltip_panel.size.x > get_viewport_rect().size.x:
 		tooltip_pos.x = slot_rect.position.x - tooltip_panel.size.x - 12

@@ -390,6 +390,7 @@ func _flash_insufficient_flesh() -> void:
 
 func _run_open_and_collect_sequence() -> void:
 	collected = true
+	GameData.gallery_count_chest(chest_type)
 	is_animating = true
 	_stop_interaction()
 	if not chest_opened:

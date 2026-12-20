@@ -2,7 +2,7 @@ extends Node2D
 class_name YgorMachine
 
 ## Máquinas de uso múltiple de la tienda de Ygor (como las de The Binding of Isaac).
-##   "vida"      -> cura un 30% de la vida máxima; cada uso cuesta más
+##   "vida"      -> cura un 20% de la vida máxima (cada uso cura un poco menos, mínimo 10%) y cuesta más
 ##   "azar"      -> paga carne y sale un objeto, un poco de vida, carne de vuelta o nada; cada tirada cuesta más
 ##   "reciclaje" -> se come el último objeto de la mochila y devuelve carne según la pieza (la mitad que antes)
 ## El aumento de precio se guarda en GameData.ygor_machine_uses y dura toda la partida: al entrar a
@@ -16,13 +16,16 @@ class_name YgorMachine
 const SCENE_PATH := "res://Scenes/Ygor/ygor_machine.tscn"
 const STORE_PATHS := preload("res://Scripts/NPC/hologram_ygor_store.gd")
 
-const VIDA_BASE_COST := 8
-const VIDA_COST_STEP := 4
-const VIDA_HEAL_RATIO := 0.3
-const AZAR_COST := 6
-const AZAR_COST_STEP := 2
+# Nerf (dic 2026): curaba demasiado y barato. Ahora sube más rápido de precio y cada uso cura menos.
+const VIDA_BASE_COST := 12
+const VIDA_COST_STEP := 6
+const VIDA_HEAL_RATIO := 0.2
+const VIDA_HEAL_DECAY := 0.02
+const VIDA_HEAL_MIN := 0.1
+const AZAR_COST := 8
+const AZAR_COST_STEP := 3
 const AZAR_MAX_ITEMS := 2
-const AZAR_HEAL_RATIO := 0.15
+const AZAR_HEAL_RATIO := 0.1
 const AZAR_FLESH_BACK := 12
 # Carne que devuelve la recicladora según el tier de la pieza (1 básica, 2 media, 3 fuerte; ver
 # EnemyDrops.TIER). Es la mitad de lo que daba antes (10 cuerpo / 14 arma, sin importar la pieza).
@@ -105,6 +108,14 @@ func _cost() -> int:
 		"azar": return AZAR_COST + uses * AZAR_COST_STEP
 	return 0
 
+# Cuánto cura el próximo uso: baja 2 puntos por cada uso de la partida (piso 10%).
+func _vida_ratio() -> float:
+	return maxf(VIDA_HEAL_MIN, VIDA_HEAL_RATIO - uses * VIDA_HEAL_DECAY)
+
+# _use_vida ya sumó el uso al cobrar: el que se acaba de pagar curaba con el valor de antes.
+func _vida_ratio_before_use() -> float:
+	return maxf(VIDA_HEAL_MIN, VIDA_HEAL_RATIO - (uses - 1) * VIDA_HEAL_DECAY)
+
 func _update_label() -> void:
 	if not label: return
 	label.text = _label_text()
@@ -116,7 +127,7 @@ func _label_text() -> String:
 	match kind:
 		"vida":
 			if player_in_range:
-				return "%s\n+30%% de vida\n[E] Comprar (%d carne)" % [title, _cost()]
+				return "%s\n+%d%% de vida\n[E] Comprar (%d carne)" % [title, int(round(_vida_ratio() * 100.0)), _cost()]
 			return "%s\n%d carne" % [title, _cost()]
 		"azar":
 			if player_in_range:
@@ -172,7 +183,7 @@ func _use_vida() -> void:
 		return
 	if not _pay(_cost()): return
 	uses += 1
-	_heal(VIDA_HEAL_RATIO)
+	_heal(_vida_ratio_before_use())
 	_feedback()
 	_ygor_comment("vida", uses == 1)
 
@@ -183,12 +194,12 @@ func _use_azar() -> void:
 	await _spin()
 	_busy = false
 	var roll = randf()
-	if roll < 0.25:
+	if roll < 0.22:
 		_give_random_item()
-	elif roll < 0.55:
+	elif roll < 0.45:
 		if not _heal(AZAR_HEAL_RATIO):
 			_float_text("Nada...", Color(0.7, 0.7, 0.7))
-	elif roll < 0.7:
+	elif roll < 0.6:
 		GameData.add_flesh(AZAR_FLESH_BACK)
 		_float_text("+%d carne" % AZAR_FLESH_BACK, COLORS["azar"])
 	else:

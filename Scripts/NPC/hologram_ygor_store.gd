@@ -34,11 +34,15 @@ const BODY_ITEM_PATHS: Array[String] = [
 @onready var label: Label = $Label
 
 var cost: int = 20
+var base_cost: int = 20 # precio sin oferta
+var sale_percent: int = 0 # descuento de la oferta del día (0 = sin oferta)
 var chosen_item_data: ItemData = null
 var player_in_range: bool = false
 var player_ref: Node2D = null
 var time_passed: float = 0.0
 var purchased: bool = false
+var min_tier: int = 1 # la heladera de Ygor sube este mínimo: la tienda ofrece mejores objetos
+var gift: bool = false # regalo de Ygor (nivel 3 de la tienda): gratis
 
 func _ready() -> void:
 	add_to_group("ygor_shop_pedestal")
@@ -46,7 +50,9 @@ func _ready() -> void:
 	HologramSkin.apply($Sprite2D, $Item_sprite/PointLight2D)
 	_init_default_type_from_name()
 	_configure_stats_and_visuals()
+	base_cost = cost
 	_update_label()
+	_roll_sale.call_deferred()
 	# cartel de interacción con el estilo de la UI nueva (copia este Label)
 	InteractPrompt.mirror(label)
 	_connect_signals()
@@ -113,21 +119,25 @@ func _setup_heal_visuals() -> void:
 	item_sprite.texture = tex
 	_scale_sprite_to_32x32(tex)
 
-func _setup_random_item(paths: Array[String]) -> void:
+func _setup_random_item(paths: Array[String], avoid: String = "") -> void:
 	if chosen_item_data:
 		return
-	var path = _pick_unused(paths)
+	var path = _pick_unused(paths, avoid)
 	chosen_item_data = load(path) as ItemData
 	_apply_item_data_visuals()
 
 # evita que dos hologramas de la misma tienda ofrezcan el mismo objeto
-func _pick_unused(paths: Array) -> String:
+func _pick_unused(paths: Array, avoid: String = "") -> String:
 	var taken := []
+	if avoid != "":
+		taken.append(avoid)
 	for other in get_tree().get_nodes_in_group("ygor_shop_pedestal"):
 		if other != self and other.chosen_item_data:
 			taken.append(other.chosen_item_data.resource_path)
 	var free = paths.filter(func(p): return not taken.has(p))
-	return (free if not free.is_empty() else paths).pick_random()
+	var pool: Array = free if not free.is_empty() else paths
+	var good = pool.filter(func(p): return int(EnemyDrops.TIER.get(p, 2)) >= min_tier)
+	return (good if not good.is_empty() else pool).pick_random()
 
 func _apply_item_data_visuals() -> void:
 	if not chosen_item_data or not item_sprite:
@@ -173,6 +183,14 @@ func _update_label() -> void:
 
 func _get_label_text() -> String:
 	var item_name = _get_item_display_name()
+	if gift:
+		if player_in_range:
+			return "%s\n¡REGALO DE YGOR!\n[E] Tomar (gratis)" % item_name
+		return "%s\n¡REGALO DE YGOR!" % item_name
+	if sale_percent > 0:
+		if player_in_range:
+			return "%s\n¡OFERTA -%d%%!\n[E] Comprar (%d carne, antes %d)" % [item_name, sale_percent, cost, base_cost]
+		return "%s\n¡OFERTA -%d%%!\n%d carne (antes %d)" % [item_name, sale_percent, cost, base_cost]
 	if player_in_range:
 		return "%s\n[E] Comprar (%d carne)" % [item_name, cost]
 	return "%s\n%d carne" % [item_name, cost]
@@ -317,3 +335,57 @@ func _check_lines_for_ctex(content: String) -> bool:
 func _verify_ctex_path(line: String) -> bool:
 	var raw_path = line.split("=")[1].strip_edges().replace("\"", "")
 	return FileAccess.file_exists(raw_path)
+
+# ── Ofertas y reroll de la tienda (dic 2026) ──────────────────────────────────
+
+const SALE_CHANCE := 0.7 # probabilidad de que una tienda traiga una oferta
+const SALE_PERCENTS := [20, 30, 40]
+
+# Una sola vez por sala: el primer holograma que llega a este punto elige cuál queda en oferta.
+func _roll_sale() -> void:
+	var scene := get_tree().current_scene
+	if scene == null or scene.has_meta("ygor_sale_rolled"): return
+	scene.set_meta("ygor_sale_rolled", true)
+	var candidates: Array = []
+	for other in get_tree().get_nodes_in_group("ygor_shop_pedestal"):
+		if other.shop_item_type != "None" and not other.purchased:
+			candidates.append(other)
+	candidates = candidates.filter(func(c): return not c.gift)
+	if candidates.is_empty() or randf() > SALE_CHANCE: return
+	candidates.pick_random().set_sale(SALE_PERCENTS.pick_random())
+
+func set_sale(percent: int) -> void:
+	sale_percent = percent
+	cost = maxi(1, int(round(base_cost * (100 - percent) / 100.0)))
+	_update_label()
+
+func has_stock() -> bool:
+	return not purchased and not gift and shop_item_type != "None" and shop_item_type != "Heal"
+
+# Cambia el objeto que ofrece (Ygor lo hace con su opción de "ver otros productos").
+func reroll() -> void:
+	if not has_stock(): return
+	var avoid := chosen_item_data.resource_path if chosen_item_data else ""
+	chosen_item_data = null
+	match shop_item_type:
+		"BodyItem": _setup_random_item(BODY_ITEM_PATHS, avoid)
+		"WeaponItem": _setup_random_item(WEAPON_ITEM_PATHS, avoid)
+		"RandomItem": _setup_random_item(BODY_ITEM_PATHS + WEAPON_ITEM_PATHS, avoid)
+	if shop_item_type == "RandomItem":
+		_setup_random_item_visuals() # el misterioso sigue mostrando el signo de pregunta
+	_update_label()
+	if item_sprite:
+		item_sprite.modulate = Color(2.0, 2.0, 2.0)
+		create_tween().tween_property(item_sprite, "modulate", Color.WHITE, 0.4)
+
+# ── Regalo de Ygor (tienda nivel 3) ──────────────────────────────────────────
+
+# Deja el pedestal como regalo: gratis y con el objeto fuerte que se le indique.
+func make_gift(item: ItemData) -> void:
+	gift = true
+	chosen_item_data = item
+	base_cost = 0
+	cost = 0
+	sale_percent = 0
+	_apply_item_data_visuals()
+	_update_label()

@@ -5,38 +5,38 @@ const DATA = {
 	"enemies": {
 		"follower": {
 			"name": "Perro Mecánico",
-			"lore": "Unidad canina automatizada de Asphodel Laboratories. Rastrea cualquier señal de tejido vivo y ataca cuerpo a cuerpo en manada, sin detenerse hasta destrozar a su presa.",
-			"stats": "Vida: 60 | Daño: 10 | Velocidad: Alta | Persecución directa | Suelta: Cabeza de Perro, piezas caninas y, a veces, Pulmones o Nitrógeno",
+			"lore": "Unidad canina automatizada de Asphodel Laboratories. Rastrea cualquier señal de tejido vivo, corre hacia él y se lanza de un salto para morder, sin detenerse hasta destrozar a su presa. Si falla el salto queda un instante aturdida.",
+			"stats": "Vida: 48 | Daño: 7 | Velocidad: Alta | Persecución directa con salto | Suelta: Cabeza de Perro, piezas caninas y, a veces, Pulmones o Nitrógeno",
 			"icon": preload("res://Art/Enemy_Mutation/dog_codex_icon.png")
 		},
 		"shooter": {
 			"name": "Carpenter",
 			"lore": "Antigua unidad de mantenimiento reconvertida en centinela de Asphodel. Dispara clavos a presión con su pistola neumática y se repliega mientras el objetivo se acerca. Apunta un abanico de cinco clavos marcado con líneas rojas y, ya avanzado el distrito, lo repite con una segunda tanda: caminar de costado no alcanza, hay que usar el dash.",
-			"stats": "Vida: 40 | Daño: 10 (5 por clavo) | Cadencia: 2 s | Abanico de 5 con aviso | Suelta: Sierra, piezas musculosas y, a veces, Licuadora o Aguijón",
+			"stats": "Vida: 32 | Daño: 10 (5 por clavo) | Cadencia: 1,7 s | Abanico de 5 con aviso | Suelta: Sierra, piezas musculosas y, a veces, Licuadora o Aguijón",
 			"icon": preload("res://Art/Enemy_Shooter/carpenter_codex_icon.png")
 		},
 		"tank": {
 			"name": "Mecha",
 			"lore": "Maquinaria pesada de demolición requisada y armada por Asphodel. Su mezcladora de cemento convertida en garra aplasta todo lo que entra en su radio de patrulla.",
-			"stats": "Vida: 180 | Daño: 25 | Velocidad: Muy baja | Rango: Corto | Suelta: Moto, Batería, piezas musculosas y, a veces, Licuadora o Corazón",
+			"stats": "Vida: 144 | Daño: 25 | Velocidad: Muy baja | Rango: Corto | Suelta: Moto, Batería, piezas musculosas y, a veces, Licuadora o Corazón",
 			"icon": preload("res://Art/Enemy_tank/mecha_codex_icon.png")
 		},
 		"turret": {
 			"name": "Delivery",
 			"lore": "Motociclista repartidor sepultado y fusionado al asfalto por la biofabricación. Inmóvil, pero dispara ráfagas de tres balas con una cadencia implacable, apuntando adelantado a donde corres. Hay que cortar la ráfaga con el dash.",
-			"stats": "Vida: 50 | Cadencia: 2,2 s | Ráfaga: 3 balas apuntadas | Alcance: Muy largo | Estático | Suelta: Gasolina, Nitrógeno, Batería y, a veces, Aguijón o Pulmones",
+			"stats": "Vida: 40 | Cadencia: 2,2 s | Ráfaga: 3 balas apuntadas | Alcance: Muy largo | Estático | Suelta: Gasolina, Nitrógeno, Batería y, a veces, Aguijón o Pulmones",
 			"icon": preload("res://Art/Enemy_turret/deliverydriver_codex_icon.png")
 		},
 		"charger": {
 			"name": "Robo-Abeja",
 			"lore": "Dron de combate liberado por la Apicultora, aunque también aparece de forma natural en las salas. Se comprime antes de embestir en línea recta a máxima velocidad.",
-			"stats": "Vida: 35 | Daño: 12 | Embestida: Velocidad muy alta",
+			"stats": "Vida: 28 | Daño: 12 | Embestida: Velocidad muy alta",
 			"icon": preload("res://Art/Enemy_Summoner/robobee_codex_icon.png")
 		},
 		"spawner": {
 			"name": "Apicultora",
 			"lore": "Guardiana enjambre que evita el combate directo. Mantiene la distancia con el objetivo mientras libera oleadas de Robo-Abejas para desgastarlo.",
-			"stats": "Vida: 80 | Invoca Robo-Abejas cada ~3.5s | Sin ataque directo | Suelta: Cerebro, Cabeza Humana, Pulmones, Colmena y, a veces, Licuadora",
+			"stats": "Vida: 64 | Invoca Robo-Abejas cada ~5 s | Sin ataque directo | Suelta: Cerebro, Cabeza Humana, Pulmones, Colmena y, a veces, Licuadora",
 			"icon": preload("res://Art/Enemy_Summoner/beekeeper_codex_icon.png")
 		},
 		"boss": {
@@ -64,8 +64,8 @@ const DATA = {
 			"icon": preload("res://Art/Enemies/Crypt/Centipede/centipede_codex_icon.png")
 		},
 		"crypt_death_squad": {
-			"name": "Escuadrón de la muerte",
-			"lore": "Restos de la guardia de seguridad del complejo, que siguen patrullando aunque ya no les quede carne. Apuntan adelantándose a tu movimiento y disparan una ráfaga de tres balas en abanico. Muévete en cuanto veas la mira y usa el dash para cruzar la ráfaga.",
+			"name": "Trooper",
+			"lore": "Soldado de la guardia de seguridad del complejo, con el cuerpo hinchado de músculo rojo por la biomasa y un par de cuernos que le brotaron en la frente. Sigue patrullando con su garrote de hueso en alto, apunta adelantándose a tu movimiento y dispara una ráfaga de tres balas en abanico. Muévete en cuanto veas la mira y usa el dash para cruzar la ráfaga.",
 			"stats": "Vida: 100 | Daño: 13 por bala | Ráfaga: 3 disparos | Anticipación: 0,65 s | Suelta: Lápida, Brazo Gordo y, a veces, Sierra o Corazón",
 			"icon": preload("res://Art/Enemies/Crypt/DeathSquad/death_squad_codex_icon.png")
 		},
@@ -113,7 +113,7 @@ const DATA = {
 		},
 		"boss2": {
 			"name": "El Primogénito",
-			"lore": "El primer intento de Lázaro: un sujeto que no resistió la resurrección y fue arrojado a la cripta. Siguió vivo absorbiendo la biomasa hasta convertirse en una masa de carne cosida con grapas quirúrgicas, que todavía lleva su brazalete de paciente de Lázaro Corp. Persigue a los saltos, desaparece hacia el techo y cae sobre tu sombra soltando un anillo de huesos, escupe bilis corrosiva que deja charcos y, si lo acorralas, vomita ghouls y abejas carnívoras. Al bajar del 40% de vida el hambre lo despierta: se regenera, se vuelve más rápido y encadena sus saltos.",
+			"lore": "El primer intento de Lázaro: un sujeto que no resistió la resurrección y fue arrojado a la cripta. Siguió vivo absorbiendo la biomasa hasta convertirse en una masa de carne cosida con grapas quirúrgicas, que todavía lleva su brazalete de paciente de Asphodel Laboratories. Persigue a los saltos, desaparece hacia el techo y cae sobre tu sombra soltando un anillo de huesos, escupe bilis corrosiva que deja charcos y, si lo acorralas, vomita ghouls y abejas carnívoras. Al bajar del 40% de vida el hambre lo despierta: se regenera, se vuelve más rápido y encadena sus saltos.",
 			"stats": "Vida: 1400 | Daño: 22 | 2 fases (la 2 al 40%: +20% de vida) | Ataques: gran salto, anillo de huesos, bilis, invocación",
 			"icon": preload("res://Art/Enemy_Boss_2/boss2_codex_icon.png")
 		},
@@ -185,7 +185,7 @@ const DATA = {
 		"corazon_petreo": {"name": "Corazón", "lore": "Núcleo de piedra que late dentro de cada Gárgola. Endurece los golpes de quien lo lleva.", "stats": "+20% daño, -8% vel. de ataque", "icon": preload("res://Art/Items/Crypt/corazon_petreo.png")},
 		"tendon_necrotico": {"name": "Tendón", "lore": "Tendón del Ghoul, elástico aun después de muerto. Acelera los movimientos del arma.", "stats": "+22% vel. de ataque, -5% daño", "icon": preload("res://Art/Items/Crypt/tendon_necrotico.png")},
 		"glandula_toxica": {"name": "Glándula", "lore": "Glándula de gas del Ciempiés tóxico. Su mezcla corrosiva prende fuego a los objetivos y expone sus puntos débiles.", "stats": "+12% prob. de quemar, +6% prob. crítica", "icon": preload("res://Art/Items/Crypt/glandula_toxica.png")},
-		"placa_funeraria": {"name": "Lápida", "lore": "Placa de identificación de un soldado del Escuadrón de la muerte. Pesa más de lo que parece.", "stats": "+18% daño", "icon": preload("res://Art/Items/Crypt/placa_funeraria.png")},
+		"placa_funeraria": {"name": "Lápida", "lore": "Placa de identificación de un Trooper de la guardia del complejo. Pesa más de lo que parece.", "stats": "+18% daño", "icon": preload("res://Art/Items/Crypt/placa_funeraria.png")},
 		"lente_sepulcral": {"name": "Lente", "lore": "Cristalino del Ojo torreta. Enfoca los ataques sobre los puntos débiles del objetivo.", "stats": "+8% daño, +7% prob. crítica", "icon": preload("res://Art/Items/Crypt/lente_sepulcral.png")},
 		"panal_cadaverico": {"name": "Panal", "lore": "Trozo de la colmena podrida de la Apicultora muerta. Sus celdas guían los disparos hacia los puntos débiles.", "stats": "+10% prob. crítica, +5% vel. de ataque", "icon": preload("res://Art/Items/Crypt/panal_cadaverico.png")},
 		"mandibula_carnivora": {"name": "Mandíbula", "lore": "Mandíbula de una Abeja carnívora. Desgarra la carne en los impactos críticos.", "stats": "+2 daño, +4% prob. crítica", "icon": preload("res://Art/Items/Crypt/mandibula_carnivora.png")},
@@ -276,19 +276,19 @@ const DATA = {
 		},
 		"cerebro": {
 			"name": "Cerebro",
-			"lore": "Un procesador bio-orgánico que asiste en los algoritmos de disparo del arma.",
+			"lore": "Lo que queda del cerebro de alguien que ya no lo necesita. Sigue procesando: asiste los algoritmos de disparo del arma.",
 			"stats": "+8% prob. crítica, +8% vel. de ataque",
 			"icon": preload("res://Art/Items/Weapons/Item3_Cerebro.png")
 		},
 		"cabeza_de_perro": {
 			"name": "Cabeza de Perro",
-			"lore": "Reliquia de combate cibernética que infunde ferocidad defensiva.",
+			"lore": "Cabeza de uno de los perros de Asphodel, reconvertido como el resto. Infunde ferocidad defensiva.",
 			"stats": "+15% vel. de ataque, +5% prob. crítica",
 			"icon": preload("res://Art/Items/Weapons/Item4_CabezaDePerro.png")
 		},
 		"pulmones": {
 			"name": "Pulmones",
-			"lore": "Implante pulmonar artificial que optimiza el flujo de oxígeno bajo estrés de combate.",
+			"lore": "Pulmones que respiraron antes de la reconversión. Optimizan el flujo de oxígeno bajo estrés de combate.",
 			"stats": "+18% vel. de ataque",
 			"icon": preload("res://Art/Items/Weapons/Item5_Pulmones.png")
 		},
@@ -306,7 +306,7 @@ const DATA = {
 		},
 		"cabeza_humana": {
 			"name": "Cabeza Humana",
-			"lore": "Un cerebro intacto suspendido en solución de nutrientes, optimizando la concentración táctica.",
+			"lore": "Un cerebro intacto suspendido en solución de nutrientes. Todavía recuerda un oficio; optimiza la concentración táctica.",
 			"stats": "+7% prob. crítica, +30% daño crítico",
 			"icon": preload("res://Art/Items/Weapons/Item8_CabezaHumana.png")
 		},
@@ -338,13 +338,13 @@ const DATA = {
 	"npcs": {
 		"ygor": {
 			"name": "Ygor",
-			"lore": "Un enigmático sobreviviente que comercia con chatarra y componentes biológicos en las ruinas del complejo Lázaro.",
+			"lore": "Ex cirujano de Asphodel Laboratories que sobrevivió escondido en un taller clandestino. Vende prótesis y órganos porque es lo único que sabe hacer, y no discute de dónde salen. Dice conocer más de lo que cuenta.",
 			"stats": "Rol: Mercader de prótesis y órganos",
 			"icon": preload("res://Art/Codex/ygor_codex_icon.tres")
 		},
 		"victoria": {
 			"name": "Victoria",
-			"lore": "La científica que liberó a Lázaro para devolverle el bienestar a la humanidad. Desde el laboratorio opera O.M.N.I.A. y convierte lo que traes de cada run en mejoras permanentes. En la sala de entrenamiento te da consejos mientras practicas.",
+			"lore": "Científica de Asphodel Laboratories que desobedeció a la empresa y liberó a Lázaro para devolverle el bienestar a la humanidad. No puede enviar un ejército: despierta una unidad por vez y, cuando cae, recupera lo que puede de su núcleo. Desde el laboratorio opera O.M.N.I.A. y convierte lo que traes de cada run en mejoras permanentes. Sabe cómo se fabricó a Prometeo.",
 			"stats": "Rol: Científica / O.M.N.I.A. / Entrenamiento",
 			"icon": preload("res://Art/Codex/victoria_codex_icon.tres")
 		}
@@ -352,19 +352,19 @@ const DATA = {
 	"levels": {
 		"distrito_1": {
 			"name": "Zona 1: Distrito Asphodel",
-			"lore": "Sector de investigación genética de Lázaro Corp. Aquí comenzó la contaminación de los sujetos de prueba biológicos.",
+			"lore": "La fachada de Asphodel Laboratories: una ciudad corporativa donde empezó la invasión. Los Reconvertidos siguen haciendo sus oficios, ahora al servicio de la doctrina.",
 			"stats": "Rango de peligro: Bajo-Medio | Amenazas: Perros Mecánicos, Carpenters, Deliverys, Mechas, Robo-Abejas, Apicultora | Jefe: Centinela Génesis",
 			"icon": preload("res://Art/Codex/zona1_codex_icon.png")
 		},
 		"distrito_2": {
 			"name": "Zona 2: La Cripta",
-			"lore": "Galerías bajo el complejo donde la biomasa mutada escapó a todo control. Pocos exploradores vuelven de aquí con el mismo aspecto con el que entraron.",
-			"stats": "Rango de peligro: Alto | Amenazas: Ghouls, Gárgolas, Ciempiés tóxicos, Escuadrón de la muerte, Ojos torreta, Campanero de Réquiem, Apicultora muerta, Abejas carnívoras, Kamikazes, Tiradores que huyen, Escuderos | Jefe: El Primogénito",
+			"lore": "Galerías bajo el complejo donde se produce a los Reconvertidos: aquí las personas se convierten en piezas. Pocos exploradores vuelven con el mismo aspecto con el que entraron.",
+			"stats": "Rango de peligro: Alto | Amenazas: Ghouls, Gárgolas, Ciempiés tóxicos, Troopers, Ojos torreta, Campanero de Réquiem, Apicultora muerta, Abejas carnívoras, Kamikazes, Tiradores que huyen, Escuderos | Jefe: El Primogénito",
 			"icon": preload("res://Art/Codex/zona2_codex_icon_cripta.png")
 		},
 		"distrito_3": {
 			"name": "Zona 3: El Núcleo",
-			"lore": "El corazón del complejo, invadido por raíces que laten como venas. Aquí espera Prometeo.",
+			"lore": "El corazón del complejo, invadido por raíces que laten como venas. Las criptas archivan los veredictos de Prometeo, y aquí es donde espera.",
 			"stats": "Rango de peligro: Extremo | Amenazas: Kamikazes, Tiradores que huyen, Escuderos, Brazos errantes, Torsos huecos, Ecos de Lázaro | Jefe: Prometeo",
 			"icon": preload("res://Art/Codex/zona3_codex_icon.png")
 		}

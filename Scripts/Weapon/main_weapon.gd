@@ -341,8 +341,10 @@ var _recoil_flip: bool = false
 func _apply_recoil() -> void:
 	var weapon := current_weapon
 	if weapon == null: return
-	var old: Variant = weapon.get_meta("recoil_tween", null)
-	if old is Tween and (old as Tween).is_valid(): (old as Tween).kill()
+	# get_meta con default null falla en Godot 4: se consulta antes con has_meta.
+	if weapon.has_meta("recoil_tween"):
+		var old: Variant = weapon.get_meta("recoil_tween")
+		if old is Tween and (old as Tween).is_valid(): (old as Tween).kill()
 	weapon.position = Vector2.ZERO
 	weapon.rotation = 0.0
 	_recoil_flip = not _recoil_flip

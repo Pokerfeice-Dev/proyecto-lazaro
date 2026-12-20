@@ -244,6 +244,7 @@ func _check_and_trigger_first_time_synergies() -> void:
 		var first_discovery = not GameData.activated_synergies.has(id)
 		if first_discovery:
 			GameData.activated_synergies.append(id)
+			GameData.gallery_check_unlocks()
 			GameData.save_game()
 		SynergyManager.present_activation(id, first_discovery)
 
@@ -1561,6 +1562,8 @@ func _on_dash_timer_timeout() -> void:
 		set_collision_mask_value(2, true)
 	if GameData.get_active_protocol() == "reflejo_sintetico":
 		_spawn_dash_hologram(dash_start_pos)
+	if protocols:
+		protocols.on_dash_end()
 
 func take_damage(amount: int, source_name: String = "Infección Lázaro", source_position: Vector2 = Vector2.INF) -> void:
 	if GameData.debug_god_mode: return
@@ -1773,6 +1776,8 @@ func _on_died() -> void:
 	process_mode = Node.PROCESS_MODE_DISABLED
 	hide()
 	GameData.has_died_once = true
+	GameData.units_lost += 1
+	GameData.gallery_check_unlocks()
 	GameData.clear_items()
 	GameData.save_game()
 	_play_death_sound()
@@ -2410,6 +2415,9 @@ func _initialize_protocols() -> void:
 	protocols = ProtocolRuntime.new()
 	protocols.name = "Protocols"
 	add_child(protocols)
+	var companions: Node = preload("res://Scripts/Player/companion_manager.gd").new()
+	companions.name = "Companions"
+	add_child(companions)
 
 func protocol_damage_multiplier() -> float:
 	return protocols.damage_multiplier() if protocols else 1.0

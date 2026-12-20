@@ -17,7 +17,7 @@ const PORTRAIT_ART := 330.0
 const LAZARO := {
 	"name": "Lázaro",
 	"role": "PROTAGONISTA",
-	"lore": "Sujeto de pruebas de Lázaro Corp. al que Victoria liberó del complejo. Reconstruido con prótesis y armas recuperadas, se abre paso distrito por distrito para devolverle el bienestar a la humanidad.",
+	"lore": "Sujeto de pruebas de Asphodel Laboratories al que Victoria liberó del complejo. Reconstruido con prótesis y armas recuperadas, se abre paso distrito por distrito para devolverle el bienestar a la humanidad.",
 }
 
 func _ready() -> void:

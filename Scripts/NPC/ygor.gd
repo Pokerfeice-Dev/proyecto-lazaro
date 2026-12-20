@@ -31,10 +31,22 @@ const QUIPS := {
 	"azar_rota": ["Rompiste mi máquina. Ya no da más premios, codicioso."],
 	"reciclaje": ["Mm, chatarra con olor a carne. Me sirve.", "Todo se aprovecha en este laboratorio.", "Gracias por la donación."],
 	"mochila_llena": ["Tu mochila no da para más. Suelta algo con Q... o recicla."],
+	"heladera_2": ["Mm, la heladera ya tiene para picar. Ahora saco más mercancía y rebajas, espécimen."],
+	"heladera_3": ["¡Heladera llena! Te regalo algo, pero no se lo cuentes a mi contador."],
 }
+
+# La heladera de Ygor (sube el nivel de la tienda). Se crea en cada sala de tienda.
+const FRIDGE := preload("res://Scripts/NPC/ygor_fridge.gd")
 var _quip_label: Label = null
 var _quip_cooldown := 0.0
 var current_dialogue_index: int = -1
+
+## Reroll de la tienda (opción del diálogo): cada vez que lo pides en esta sala cuesta más.
+const REROLL_BASE := 8
+const REROLL_STEP := 8
+var _reroll_count := 0
+const ACCENT := Color(0.25, 0.85, 1.0)
+const ROLE := "Mercader de Prótesis y Órganos"
 
 ## Máquinas de la tienda (solo para salas que no las traen puestas): posición relativa a Ygor según la sala
 const MACHINE_KINDS := ["vida", "azar", "reciclaje"]
@@ -44,12 +56,13 @@ const MACHINE_OFFSETS_YGOR2 := [Vector2(-128, 102), Vector2(0, 102), Vector2(128
 func _ready() -> void:
 	add_to_group("ygor")
 	call_deferred("_spawn_machines")
+	call_deferred("_spawn_fridge")
 	interact_area.body_entered.connect(_on_body_entered)
 	interact_area.body_exited.connect(_on_body_exited)
 	_setup_interact_label()
 	# cartel de interacción con el estilo de la UI nueva (copia este Label)
 	InteractPrompt.mirror(interact_label)
-	dialogue_box = NpcDialogueBox.create(self, "YGOR", "Mercader de Prótesis y Órganos", Color(0.25, 0.85, 1.0), _portrait())
+	dialogue_box = NpcDialogueBox.create(self, "YGOR", ROLE, ACCENT, _portrait())
 	dialogue_box.closed.connect(_on_dialogue_closed)
 	_setup_shadow()
 	anim_sprite.play("idle")
@@ -99,6 +112,11 @@ func _spawn_machines() -> void:
 		var m = YgorMachine.create(MACHINE_KINDS[i])
 		m.position = position + offsets[i]
 		holder.add_child(m)
+
+func _spawn_fridge() -> void:
+	var room = get_parent()
+	if not room or room.get_node_or_null("YgorFridge"): return
+	FRIDGE.attach(room, global_position)
 
 func _room_file() -> String:
 	var room = owner if owner else get_parent()
@@ -154,8 +172,11 @@ func _talk_to_ygor() -> void:
 	GameData.unlock_codex_entry("npcs", "ygor")
 	if interact_label:
 		interact_label.visible = false
+	var first_time := current_dialogue_index < 0
 	current_dialogue_index = (current_dialogue_index + 1) % dialogue_lines.size()
-	dialogue_box.say(dialogue_lines[current_dialogue_index])
+	var runner = DialogueRunner.start("YGOR", ROLE, ACCENT, _portrait(), Callable(self, "_dialogue_node"), "intro" if first_time else "menu")
+	if runner != null and not runner.finished.is_connected(_on_dialogue_closed):
+		runner.finished.connect(_on_dialogue_closed)
 
 func _on_dialogue_closed() -> void:
 	if player_nearby and interact_label:
@@ -175,3 +196,98 @@ func _on_body_exited(body: Node2D) -> void:
 	if interact_label:
 		interact_label.visible = false
 	dialogue_box.close()
+
+# ── Diálogo con opciones (DialogueRunner) ─────────────────────────────────────
+
+func _dialogue_node(id: String) -> Dictionary:
+	match id:
+		"intro":
+			var lines: Array = [dialogue_lines[0], dialogue_lines[1]]
+			var sale := _sale_line()
+			if sale != "":
+				lines.append(sale)
+			return {"lines": lines, "options": _menu_options()}
+		"menu":
+			return {"lines": ["¿Algo más, espécimen?"], "options": _menu_options()}
+		"maquinas":
+			return {"lines": [dialogue_lines[6], dialogue_lines[7], dialogue_lines[8]],
+					"options": [{"text": "Entendido", "next": "menu"}]}
+		"heladera":
+			return {"lines": ["Esa heladera es mía. Mientras más carne le des, mejor se pone mi tienda: más mostradores, mejor mercancía y más rebajas. El nivel lo conservo de una tienda a otra.", "Le das carne de a una: mantén E para darle más rápido. A los 12 subo a nivel 2, a los 30 al 3 y ahí hasta te regalo algo."],
+					"options": [{"text": "Entendido", "next": "menu"}]}
+		"preguntas":
+			return {"lines": ["Pregunta, pregunta. Responder es gratis; lo que viene después, no."], "options": _question_options()}
+		"asphodel":
+			return {"lines": ["Asphodel Laboratories. Yo operaba aquí cuando todavía había pacientes y no \"sujetos\".", "Fabricaban androides para servir a la gente. Nadie pensó qué pasaría el día que uno aprendiera a decir que no.", "Ahora el edificio es un archivo de lo que quedó. Y yo soy el inquilino que no se fue."],
+					"options": [{"text": "Entendido", "next": "preguntas"}]}
+		"mercancia":
+			return {"lines": ["¿Mi mercancía? Prótesis, órganos, repuestos. Vienen de donde vienen.", "Los Reconvertidos tenían oficio: carpintero, apicultora, repartidor. Cuando caen, queda lo que queda. Yo no pregunto de quién era. Tú tampoco deberías.", "Lo que instalas en tu arma lo usó alguien antes. Pensarlo no lo hace menos útil."],
+					"options": [{"text": "Entendido", "next": "preguntas"}]}
+		"prometeo":
+			return {"lines": ["Prometeo no habla conmigo. Habla por los altavoces, en tercera persona, como si la sentencia ya estuviera dictada: \"el sujeto ha sido hallado...\".", "No exterminó a la gente: la reconvirtió. Dice que es más eficiente así.", "Si llegas a Génesis, no esperes que te escuche. Te va a juzgar."],
+					"options": [{"text": "Entendido", "next": "preguntas"}]}
+		"unidad000":
+			return {"lines": ["...Hay algo que no les conté a las otras unidades. Conocí a la primera. La 000.", "Pasó por mi mesa antes de que la empresa cayera. Era distinta a ti: preguntaba por qué.", "No me preguntes qué fue de ella. Si lo supiera, no estaría vendiendo piezas en un sótano."],
+					"options": [{"text": "Entendido", "next": "preguntas"}]}
+		"reroll_ok":
+			return {"lines": ["Mira estos otros implantes. Mismo mostrador, otra mercancía."], "options": _menu_options()}
+		"reroll_poor":
+			return {"lines": ["Sin carne no hay mercancía nueva. Vuelve cuando tengas con qué pagar."], "options": _menu_options()}
+		"reroll_empty":
+			return {"lines": ["No queda nada en los mostradores. Ya te llevaste todo, codicioso."], "options": _menu_options()}
+	return {}
+
+func _menu_options() -> Array:
+	return [
+		{"text": "Ver otros productos", "note": "%d carne" % _reroll_cost(), "do": Callable(self, "_do_reroll")},
+		{"text": "¿Cómo funcionan las máquinas?", "next": "maquinas"},
+		{"text": "¿Qué pasa con la heladera?", "next": "heladera"},
+		{"text": "Hacerle otras preguntas", "next": "preguntas"},
+		{"text": "Despedirme", "next": ""},
+	]
+
+## Lo que Ygor cuenta de la historia. Lo de la unidad 000 se abre cuando ya preguntaste lo demás.
+static var _asked: Dictionary = {}
+
+func _question_options() -> Array:
+	var opts: Array = [
+		{"text": "¿Qué fue Asphodel?", "do": Callable(self, "_ask").bind("asphodel")},
+		{"text": "¿De dónde sale tu mercancía?", "do": Callable(self, "_ask").bind("mercancia")},
+		{"text": "¿Qué sabes de Prometeo?", "do": Callable(self, "_ask").bind("prometeo")},
+	]
+	if _asked.has("asphodel") and _asked.has("mercancia") and _asked.has("prometeo"):
+		opts.append({"text": "Pareces saber más de lo que dices", "do": Callable(self, "_ask").bind("unidad000")})
+	opts.append({"text": "Volver", "next": "menu"})
+	return opts
+
+func _ask(id: String) -> String:
+	_asked[id] = true
+	return id
+
+func _reroll_cost() -> int:
+	return REROLL_BASE + _reroll_count * REROLL_STEP
+
+func _pedestals_with_stock() -> Array:
+	var out: Array = []
+	for p in get_tree().get_nodes_in_group("ygor_shop_pedestal"):
+		if p.has_method("has_stock") and p.has_stock() and get_parent().is_ancestor_of(p):
+			out.append(p)
+	return out
+
+func _do_reroll() -> String:
+	var stock := _pedestals_with_stock()
+	if stock.is_empty():
+		return "reroll_empty"
+	if not GameData.spend_flesh(_reroll_cost()):
+		return "reroll_poor"
+	_reroll_count += 1
+	for p in stock:
+		p.reroll()
+	return "reroll_ok"
+
+# Si alguno de los hologramas está en oferta, Ygor lo menciona.
+func _sale_line() -> String:
+	for p in get_tree().get_nodes_in_group("ygor_shop_pedestal"):
+		if p.sale_percent > 0 and not p.purchased and get_parent().is_ancestor_of(p):
+			return "Hoy tengo una oferta: %s con %d%% de descuento. No te lo pienses mucho." % [p._get_item_display_name(), p.sale_percent]
+	return ""

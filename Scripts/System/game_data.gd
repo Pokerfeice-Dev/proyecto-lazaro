@@ -63,6 +63,8 @@ var synergy_item_hints: Dictionary = {}
 var unlocked_protocols: Array[String] = []
 var active_protocol: String = ""
 var has_died_once: bool = false
+## Unidades Lázaro caídas: cada muerte es una unidad que Victoria reemplaza (la 000 es Prometeo).
+var units_lost: int = 0
 var has_shown_inventory_tutorial: bool = false
 ## Pantalla de título ("Presiona cualquier botón") al abrir el juego y cuando
 ## el modo stand vuelve al menú para la próxima persona.
@@ -81,11 +83,13 @@ func clear_temporary_damage_multiplier() -> void:
 	if player and player.has_method("_apply_game_data_upgrades"):
 		player._apply_game_data_upgrades()
 var vampiric_kills_counter: int = 0
+var harvest_kills_counter: int = 0
 var protocol_recycled_levels: Array[int] = []
 var protocol_run_stats: Dictionary = {}
 
 func reset_protocol_run() -> void:
 	vampiric_kills_counter = 0
+	harvest_kills_counter = 0
 	temporary_damage_multiplier = 1.0
 	protocol_recycled_levels.clear()
 	protocol_run_stats.clear()
@@ -96,6 +100,7 @@ func record_protocol(metric: String, amount: float) -> void:
 
 func protocol_enemy_defeated(enemy: Node2D) -> void:
 	if enemy.get("is_clone") == true: return
+	_gallery_count_weapon_kill(enemy)
 	if active_protocol == "nucleo_vampirico":
 		vampiric_kills_counter += 1
 		if vampiric_kills_counter >= 10:
@@ -103,6 +108,13 @@ func protocol_enemy_defeated(enemy: Node2D) -> void:
 			var clot = preload("res://Scripts/Effects/protocol_clot.gd").new()
 			clot.position = get_tree().current_scene.to_local(enemy.global_position) if get_tree().current_scene is Node2D else enemy.global_position
 			get_tree().current_scene.add_child.call_deferred(clot)
+	if active_protocol == "cosecha_macabra":
+		harvest_kills_counter += 1
+		if harvest_kills_counter >= 8:
+			harvest_kills_counter -= 8
+			var flesh_before := flesh
+			add_flesh(3)
+			record_protocol("flesh", flesh - flesh_before)
 	if active_protocol == "reciclaje_instantaneo" and enemy.get_script().resource_path.get_file() in ["boss1.gd", "boss2.gd", "boss3_prometeo.gd"]:
 		var before := scrap
 		add_scrap(50)
@@ -130,6 +142,9 @@ func protocol_summary() -> String:
 		"reflejo_sintetico": return "%d daño de ecos" % int(protocol_run_stats.get("echo_damage", 0))
 		"enjambre_residual": return "%d daño de abeja" % int(protocol_run_stats.get("bee_damage", 0))
 		"furia_de_titanio": return "%d s en furia" % int(protocol_run_stats.get("furia_seconds", 0))
+		"arma_auxiliar": return "%d daño del cañón" % int(protocol_run_stats.get("aux_damage", 0))
+		"impulso_cinetico": return "%d daño extra" % int(protocol_run_stats.get("overload_damage", 0))
+		"cosecha_macabra": return "%d carne extra" % int(protocol_run_stats.get("flesh", 0))
 		"reciclaje_instantaneo": return "%d chatarra extra" % int(protocol_run_stats.get("scrap", 0))
 	return ""
 
@@ -254,7 +269,33 @@ var codex_new_category: String = ""
 var codex_last_category: String = ""
 
 # show_toast=false para los desbloqueos iniciales (no tiene sentido un popup al arrancar el juego)
+## Cada baja de un enemigo pasa por acá (el id es el de su entrada del bestiario): se cuenta
+## para las misiones de los bocetos de la Galería y, si cumple una, sale el cartel.
+func _gallery_count_kill(enemy_id: String) -> void:
+	for sketch_id in GalleryData.register_kill(enemy_id):
+		_queue_codex_toast("galeria", sketch_id)
+
+## Para las misiones que no son bajas (p. ej. caer N veces): revisa si se cumplió alguna.
+## Un cofre abierto (type: normal, locked o trap) para las misiones de la Galería.
+func gallery_count_chest(chest_type: String) -> void:
+	for sketch_id in GalleryData.register_extra("cofre:" + chest_type):
+		_queue_codex_toast("galeria", sketch_id)
+
+## Una baja cuenta para el arma cuerpo a cuerpo (hacha, daga, maza) que dio el último golpe
+## (MeleeWeaponBase lo marca en el enemigo; sirve si fue hace poco).
+func _gallery_count_weapon_kill(enemy: Node2D) -> void:
+	if not enemy.has_meta("last_melee_weapon"): return
+	if Time.get_ticks_msec() - int(enemy.get_meta("last_melee_msec", 0)) > 2000: return
+	for sketch_id in GalleryData.register_extra("arma:" + str(enemy.get_meta("last_melee_weapon"))):
+		_queue_codex_toast("galeria", sketch_id)
+
+func gallery_check_unlocks() -> void:
+	for sketch_id in GalleryData.check_new_unlocks():
+		_queue_codex_toast("galeria", sketch_id)
+
 func unlock_codex_entry(category: String, entry_id: String, show_toast: bool = true) -> void:
+	if category == "enemies" and show_toast:
+		_gallery_count_kill(entry_id)
 	if not codex_unlocks.has(category): return
 	if not codex_unlocks[category].has(entry_id):
 		codex_unlocks[category].append(entry_id)
@@ -550,6 +591,7 @@ func get_room_config() -> Dictionary:
 		if depth >= 3: weights["crypt_laser_eye"] = 0.8
 		if depth >= 4: weights["crypt_dead_beekeeper"] = 0.7
 		if depth >= 5: weights["crypt_bell_keeper"] = 0.8
+		if depth >= 3: weights["crypt_cherub"] = 1.3 # querubín volador
 		# Enemigos del rediseño: kamikaze, tirador que huye y escudero también pisan la cripta (desde
 		# la mitad de la zona); brazo errante, torso hueco y eco son solo del Núcleo.
 		if depth >= 2: weights["kamikaze"] = 1.4
@@ -575,7 +617,7 @@ func get_room_config() -> Dictionary:
 		"spawn_interval": curve.intervals[depth - 1],
 		"allowed_enemies": weights.keys(),
 		"enemy_weights": weights,
-		"special_caps": {"summoner": 1, "tank": 2 if level == 3 else 1, "turret": 2 if level == 3 else 1, "crypt_dead_beekeeper": 1, "crypt_laser_eye": 1, "crypt_bell_keeper": 1, "crypt_centipede": 2, "kamikaze": 3, "kiter": 2, "shielder": 2, "wandering_arm": 3, "hollow_torso": 1, "lazarus_echo": 1},
+		"special_caps": {"summoner": 1, "tank": 2 if level == 3 else 1, "turret": 2 if level == 3 else 1, "crypt_dead_beekeeper": 1, "crypt_laser_eye": 1, "crypt_cherub": 2, "crypt_bell_keeper": 1, "crypt_centipede": 2, "kamikaze": 3, "kiter": 2, "shielder": 2, "wandering_arm": 3, "hollow_torso": 1, "lazarus_echo": 1},
 		"elite_chance": 0.0 if level == 1 and depth <= 2 else minf(0.08, 0.02 + 0.01 * level + 0.003 * depth)
 	}
 
@@ -908,6 +950,7 @@ func save_game(slot: int = -1) -> void:
 		"unlocked_protocols": unlocked_protocols,
 		"active_protocol": active_protocol,
 		"has_died_once": has_died_once,
+		"units_lost": units_lost,
 		"has_shown_inventory_tutorial": has_shown_inventory_tutorial,
 		"has_completed_tutorial": has_completed_tutorial,
 		"chosen_primary_weapon": chosen_primary_weapon,
@@ -1005,6 +1048,7 @@ func load_game(slot: int) -> bool:
 	
 	active_protocol = str(json.get("active_protocol", ""))
 	has_died_once = bool(json.get("has_died_once", false))
+	units_lost = int(json.get("units_lost", 0))
 	has_shown_inventory_tutorial = bool(json.get("has_shown_inventory_tutorial", false))
 	has_completed_tutorial = bool(json.get("has_completed_tutorial", false))
 	chosen_primary_weapon = str(json.get("chosen_primary_weapon", "pistol"))
@@ -1149,6 +1193,7 @@ func reset_data() -> void:
 	unlocked_protocols.clear()
 	active_protocol = ""
 	has_died_once = false
+	units_lost = 0
 	has_shown_inventory_tutorial = false
 	has_completed_tutorial = false
 	chosen_primary_weapon = "pistol"
@@ -1221,7 +1266,7 @@ func unlock_all_omnia() -> void:
 		if not unlocked_synergies.has(s):
 			unlocked_synergies.append(s)
 			
-	var all_protos = ["circuito_emergencia", "reparacion_autonoma", "nucleo_vampirico", "sobrecarga", "reflejo_sintetico", "enjambre_residual", "blindaje_reactivo", "furia_de_titanio", "reciclaje_instantaneo"]
+	var all_protos = ["circuito_emergencia", "reparacion_autonoma", "nucleo_vampirico", "sobrecarga", "reflejo_sintetico", "enjambre_residual", "blindaje_reactivo", "furia_de_titanio", "reciclaje_instantaneo", "arma_auxiliar", "impulso_cinetico", "cosecha_macabra"]
 	for p in all_protos:
 		if not unlocked_protocols.has(p):
 			unlocked_protocols.append(p)

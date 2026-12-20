@@ -2,12 +2,12 @@
 [ext_resource type="PackedScene" path="res://Scenes/Enemies/Crypt/crypt_enemy_base.tscn" id="1"]
 [ext_resource type="Resource" path="res://Art/Items/Crypt/placa_funeraria.tres" id="2"]
 [ext_resource type="Script" path="res://Scripts/Items/item_data.gd" id="3"]
-[ext_resource type="SpriteFrames" path="res://Art/Enemies/Crypt/DeathSquad/death_squad_frames.tres" id="5_frames"]
+[ext_resource type="SpriteFrames" path="res://Art/Enemies/Crypt/Trooper/trooper_frames.tres" id="5_frames"]
 
 [node name="CryptDeathSquad" instance=ExtResource("1")]
 kind = 3
 codex_id = "crypt_death_squad"
-display_name = "Escuadrón de la muerte"
+display_name = "Trooper"
 max_health = 100
 move_speed = 75.0
 damage = 13

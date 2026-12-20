@@ -20,6 +20,7 @@ const TABS := [
 	{"id": "juego", "titulo": "Juego"},
 	{"id": "controles", "titulo": "Controles"},
 	{"id": "accesibilidad", "titulo": "Accesibilidad"},
+	{"id": "experimentos", "titulo": "Experimentos"},
 ]
 
 const ROWS := {
@@ -64,6 +65,9 @@ const ROWS := {
 		{"tipo": "toggle", "clave": "asistencia_apuntado", "texto": "Asistencia de apuntado (joystick)", "desc": "Con joystick, la mira se va un poco hacia el enemigo que está casi en tu línea de tiro. Desactívala para apuntar solo con el analógico."},
 		{"tipo": "toggle", "clave": "marcador_lazaro", "texto": "Marca debajo de Lázaro", "desc": "Anillo turquesa a los pies de Lázaro para no perderlo de vista entre los enemigos."},
 		{"tipo": "toggle", "clave": "botones_armas_hud", "texto": "Botones de las armas en el HUD", "desc": "Muestra encima de cada arma el botón que la usa (clic izquierdo y derecho, o RT y LT)."},
+	],
+	"experimentos": [
+		{"tipo": "toggle", "clave": "companeros", "texto": "Compañeros (prueba)", "desc": "Experimento: tres bichos geométricos siguen a Lázaro y muerden a los enemigos cercanos durante el combate. Puede fallar o cambiar."},
 	],
 }
 
@@ -179,7 +183,7 @@ func _make_title() -> Label:
 func _make_tab_bar() -> HBoxContainer:
 	var bar = HBoxContainer.new()
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	bar.add_theme_constant_override("separation", 14)
+	bar.add_theme_constant_override("separation", 8)
 	var group = ButtonGroup.new()
 	for i in TABS.size():
 		var tab = TABS[i]
@@ -187,8 +191,8 @@ func _make_tab_bar() -> HBoxContainer:
 		b.text = tab.titulo
 		b.toggle_mode = true
 		b.button_group = group
-		b.custom_minimum_size = Vector2(150, 60)
-		b.add_theme_font_size_override("font_size", 24)
+		b.custom_minimum_size = Vector2(124, 60)
+		b.add_theme_font_size_override("font_size", 22)
 		b.focus_mode = Control.FOCUS_NONE
 		# la pestaña activa queda resaltada con el color de acento
 		b.add_theme_color_override("font_pressed_color", COLOR_ACENTO)
